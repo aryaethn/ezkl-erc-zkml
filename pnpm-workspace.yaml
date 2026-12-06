@@ -1,0 +1,5 @@
+# Folders whose subfolders are workspace packages.
+# spikes/ is deliberately not listed: spikes stay outside the workspace.
+packages:
+  - "apps/*"
+  - "packages/*"

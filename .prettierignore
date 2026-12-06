@@ -1,0 +1,7 @@
+# Generated
+pnpm-lock.yaml
+**/dist/
+
+# Frozen records: keep exactly as written
+spikes/
+Verifiable Inference Interop Kit Product Spec.md
