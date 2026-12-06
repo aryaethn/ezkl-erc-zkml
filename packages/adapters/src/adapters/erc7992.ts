@@ -1,4 +1,5 @@
 import {
+  encodeErrorResult,
   encodeFunctionData,
   encodePacked,
   keccak256,
@@ -14,7 +15,13 @@ import {
 } from "../erc7992.ts";
 import { BN254_FIELD_MODULUS, EZKL_PROOF_SYSTEM_NAME } from "../ezkl.ts";
 import { SPEC_PINS } from "../specs.ts";
-import type { Adapter, AdapterCheck, ProofVerification } from "./types.ts";
+import type {
+  Adapter,
+  AdapterCheck,
+  AdapterOutcome,
+  ProofVerification,
+  Revert,
+} from "./types.ts";
 
 // ABIs as human-readable signatures (decision F4), copied from the spec's
 // Solidity interfaces IERCZKMLRegistry and IERCZKMLVerifier.
@@ -24,6 +31,57 @@ const registryAbi = parseAbi([
 const verifierAbi = parseAbi([
   "function verifyInference(uint256 modelId, bytes32 inputCommitment, bytes output, bytes proof)",
 ]);
+
+// The verifier's errors, as IERCZKMLVerifier declares them. A deprecated model
+// uses the interface's VerificationRefused_ModelDeprecated, not the registry's
+// ModelDeprecated that the reference implementation reverts with (V3).
+const verifierErrorsAbi = parseAbi([
+  "error InvalidProof()",
+  "error ModelMismatch()",
+  "error InputCommitmentMismatch()",
+  "error OutputMismatch()",
+  "error UnsupportedProofSystem(bytes4 proofSystemId)",
+  "error VerificationRefused_ModelDeprecated(uint256 modelId)",
+]);
+type VerifierError = (typeof verifierErrorsAbi)[number]["name"];
+
+function revertWith(
+  error: VerifierError,
+  args: readonly unknown[] = [],
+): Revert {
+  return {
+    error: `${error}(${args.map(String).join(", ")})`,
+    data: encodeErrorResult({
+      abi: verifierErrorsAbi,
+      errorName: error,
+      args: args as never,
+    }),
+  };
+}
+
+/**
+ * The errors that are a VERDICT about the proof ("this inference is not
+ * proven"). ERC-8274's bridge turns these into false; every other revert
+ * (unsupported proof system, deprecated model, undecodable proof) means
+ * "could not verify" and is re-raised (decision G2).
+ */
+export const ERC7992_VERDICT_ERRORS: ReadonlySet<string> =
+  new Set<VerifierError>([
+    "InvalidProof",
+    "ModelMismatch",
+    "InputCommitmentMismatch",
+    "OutputMismatch",
+  ]);
+
+/** The first failing check decides the revert, as the contract stops there. */
+export function erc7992OutcomeOf(
+  checks: readonly AdapterCheck[],
+): AdapterOutcome {
+  const failed = checks.find((check) => check.status === "fail");
+  return failed
+    ? { pass: false, value: "reverts", revert: failed.revert }
+    : { pass: true, value: "accepted" };
+}
 
 /** Exact sentences from specs/erc-7992.md (a test checks each one is there). */
 export const ERC7992_QUOTES = {
@@ -37,6 +95,8 @@ export const ERC7992_QUOTES = {
   output: "`output` (`bytes`): ABI-encoded public outputs of the inference.",
   inferenceId:
     "@return inferenceId keccak256(abi.encodePacked(modelId, inputCommitment, output))",
+  deprecatedError:
+    "error VerificationRefused_ModelDeprecated(uint256 modelId);",
 } as const;
 
 export const erc7992Adapter: Adapter = (envelope, scenario, verification) => {
@@ -124,12 +184,25 @@ export const erc7992Adapter: Adapter = (envelope, scenario, verification) => {
     },
   ];
 
+  const checks = checkErc7992Bindings(
+    envelope,
+    instances,
+    verification,
+    scenario.modelDeprecated,
+  );
   return {
     pin: SPEC_PINS.erc7992,
     calls,
     records,
-    checks: checkErc7992Bindings(envelope, instances, verification),
+    checks,
+    outcome: erc7992OutcomeOf(checks),
   };
+};
+
+/** The proof blob does not decode as [input hash, ...outputs]: no error data. */
+const DECODE_FAILURE: Revert = {
+  error: "(proof does not decode; no error data)",
+  data: "0x",
 };
 
 /**
@@ -141,9 +214,29 @@ export function checkErc7992Bindings(
   envelope: Parameters<Adapter>[0],
   instances: bigint[],
   verification?: ProofVerification,
+  modelDeprecated = false,
 ): AdapterCheck[] {
   const { model, inference } = envelope;
   const checks: AdapterCheck[] = [];
+
+  // Checked first, as the reference implementation does (V2, V3).
+  checks.push(
+    modelDeprecated
+      ? {
+          id: "model-status",
+          status: "fail",
+          message: `VerificationRefused_ModelDeprecated: the registry marks model ${model.modelId} deprecated`,
+          specQuote: ERC7992_QUOTES.deprecatedError,
+          revert: revertWith("VerificationRefused_ModelDeprecated", [
+            BigInt(model.modelId),
+          ]),
+        }
+      : {
+          id: "model-status",
+          status: "pass",
+          message: "The model is not deprecated",
+        },
+  );
 
   const expectedId = proofSystemIdFromName(EZKL_PROOF_SYSTEM_NAME);
   checks.push(
@@ -159,6 +252,7 @@ export function checkErc7992Bindings(
           status: "fail",
           message: `UnsupportedProofSystem: ${model.proofSystemId} is not ${expectedId} (${EZKL_PROOF_SYSTEM_NAME})`,
           specQuote: ERC7992_QUOTES.proofSystemId,
+          revert: revertWith("UnsupportedProofSystem", [model.proofSystemId]),
         },
   );
 
@@ -169,6 +263,7 @@ export function checkErc7992Bindings(
       status: "fail",
       message: `Expected [input hash, ...outputs], got ${instances.length} instance(s)`,
       specQuote: ERC7992_QUOTES.validateAgainstCommitment,
+      revert: DECODE_FAILURE,
     });
   } else if (instances.some((felt) => felt >= BN254_FIELD_MODULUS)) {
     checks.push({
@@ -176,6 +271,7 @@ export function checkErc7992Bindings(
       status: "fail",
       message: "An instance is not a BN254 field element (>= field modulus)",
       specQuote: ERC7992_QUOTES.validateAgainstCommitment,
+      revert: DECODE_FAILURE,
     });
   } else {
     const recomputed = inputCommitmentOf(
@@ -196,6 +292,7 @@ export function checkErc7992Bindings(
             status: "fail",
             message: `InputCommitmentMismatch: the proof's input hash and nonce give ${recomputed}`,
             specQuote: ERC7992_QUOTES.revertOnFailure,
+            revert: revertWith("InputCommitmentMismatch"),
           },
     );
 
@@ -214,6 +311,7 @@ export function checkErc7992Bindings(
             message:
               "OutputMismatch: output differs from the proof's public outputs",
             specQuote: ERC7992_QUOTES.revertOnFailure,
+            revert: revertWith("OutputMismatch"),
           },
     );
   }
@@ -240,6 +338,7 @@ export function checkErc7992Bindings(
             message:
               "ModelMismatch: the verifying key used does not hash to vkHash",
             specQuote: ERC7992_QUOTES.revertOnFailure,
+            revert: revertWith("ModelMismatch"),
           },
       verification.proofValid
         ? {
@@ -252,6 +351,7 @@ export function checkErc7992Bindings(
             status: "fail",
             message: `InvalidProof: ${verification.reason ?? "the EZKL verifier rejected the proof"}`,
             specQuote: ERC7992_QUOTES.revertOnFailure,
+            revert: revertWith("InvalidProof"),
           },
     );
   }

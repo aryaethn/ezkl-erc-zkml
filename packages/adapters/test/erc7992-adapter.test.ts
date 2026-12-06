@@ -23,6 +23,7 @@ describe("ERC-7992 adapter on the bundled example", () => {
   it("passes every binding check", () => {
     const decisive = result.checks.filter((c) => c.status !== "info");
     expect(decisive.map((c) => [c.id, c.status])).toEqual([
+      ["model-status", "pass"],
       ["proof-system", "pass"],
       ["input-binding", "pass"],
       ["output-binding", "pass"],

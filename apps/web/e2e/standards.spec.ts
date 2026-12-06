@@ -40,3 +40,24 @@ test("changing jobId flows into ERC-8274 and the ERC-8183 reason", async ({
   expect(await valueIn(column(page, "ERC-8183"), "reason")).toBe(digest);
   expect(await valueIn(column(page, "ERC-8183"), "jobId")).toBe("8");
 });
+
+test("a deprecated model makes ERC-7992 refuse and ERC-8274 verify() revert", async ({
+  page,
+}) => {
+  await page.getByText("Scenario", { exact: true }).click(); // open the <details>
+  await page.getByLabel("model deprecated").check();
+
+  await expect(
+    column(page, "ERC-7992").getByText(/VerificationRefused_ModelDeprecated:/),
+  ).toBeVisible();
+  await expect(
+    column(page, "ERC-8274").getByText(/verify\(\) reverts/),
+  ).toBeVisible();
+  // A reverted verification emits no digest, so the job gets no reason.
+  await expect(
+    column(page, "ERC-8274").locator("dt", { hasText: /^verificationDigest/ }),
+  ).toHaveCount(0);
+  await expect(
+    column(page, "ERC-8183").getByText(/settle\(\) reverts/),
+  ).toBeVisible();
+});

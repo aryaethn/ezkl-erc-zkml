@@ -95,11 +95,18 @@ export function erc8004Values(
       status: c.status,
       message: c.message,
     })),
-    erc8274: {
-      agentVerifier: scenario.contracts.erc8274AgentVerifier,
-      valid: erc8274.expectedValid,
-      verificationDigest: erc8274.verificationDigest,
-    },
+    // A completed ERC-8274 verification carries its digest; a reverted one
+    // has none, so the document says what it reverted with instead.
+    erc8274: erc8274.verificationDigest
+      ? {
+          agentVerifier: scenario.contracts.erc8274AgentVerifier,
+          valid: erc8274.expectedValid,
+          verificationDigest: erc8274.verificationDigest,
+        }
+      : {
+          agentVerifier: scenario.contracts.erc8274AgentVerifier,
+          reverted: erc8274.revert!.error,
+        },
   });
   const responseHash = hashDocument(responseDocument);
 
@@ -112,6 +119,7 @@ export function erc8004Values(
         ? "keccak256(request document) (H1)"
         : "= ERC-7992 inferenceId (alternative: the document is NOT committed)",
     response,
+    erc8274Outcome: erc8274.outcome,
     responseDocument,
     responseHash,
     tag: ERC8274_PROOF_SYSTEM,
@@ -209,10 +217,16 @@ export const erc8004Adapter: Adapter = (
     {
       id: "validation-verdict",
       status: v.response === 100 ? ("pass" as const) : ("fail" as const),
-      message: `Expected response = ${v.response} (binary, H2; ${v.verified ? "proof verified" : "proof not verified yet"})`,
+      message: `Expected response = ${v.response} (binary, H2; ${v.erc8274Outcome === "reverts" ? "ERC-8274 verify() reverted, so the validator cannot confirm the inference" : v.verified ? "proof verified" : "proof not verified yet"})`,
       specQuote: ERC8004_QUOTES.response,
     },
   ];
 
-  return { pin: SPEC_PINS.erc8004, calls, records, checks };
+  return {
+    pin: SPEC_PINS.erc8004,
+    calls,
+    records,
+    checks,
+    outcome: { pass: v.response === 100, value: String(v.response) },
+  };
 };

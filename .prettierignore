@@ -11,3 +11,6 @@ examples/**/artifacts/
 
 # Pinned spec snapshots: byte-exact copies of upstream
 specs/erc-*.md
+
+# Generated conformance vectors: byte-exact output of make-vectors (Phase 9)
+vectors/

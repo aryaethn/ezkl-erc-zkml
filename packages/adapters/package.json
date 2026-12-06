@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "make-fixture": "node scripts/make-fixture.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "make-vectors": "node scripts/make-vectors.ts"
   },
   "dependencies": {
     "viem": "^2.58.10",

@@ -23,7 +23,7 @@ import type { ArtifactUrls } from "../verify/protocol";
 // The same paths come back in schema errors, which is how errors find fields.
 
 type FieldKind =
-  "bytes32" | "bytes4" | "bytes" | "address" | "uint256" | "text";
+  "bytes32" | "bytes4" | "bytes" | "address" | "uint256" | "text" | "boolean"; // stored as "true" / "false", like every other draft value
 type FieldDef = {
   readonly id: string;
   readonly label: string;
@@ -115,6 +115,16 @@ export const SCENARIO_SECTIONS = [
     ],
   },
   {
+    title: "ERC-7992 registry state",
+    fields: [
+      {
+        id: "scenario.modelDeprecated",
+        label: "model deprecated",
+        kind: "boolean",
+      },
+    ],
+  },
+  {
     title: "ERC-8004 validation",
     fields: [
       { id: "scenario.validator", label: "validator", kind: "address" },
@@ -150,7 +160,7 @@ function getPath(source: unknown, path: string): string {
 function setPath(
   target: Record<string, unknown>,
   path: string,
-  value: string,
+  value: unknown,
 ): void {
   const keys = path.split(".");
   const last = keys.pop()!;
@@ -159,7 +169,14 @@ function setPath(
   node[last] = value;
 }
 
-const isHexKind = (kind: FieldKind) => kind !== "uint256" && kind !== "text";
+const isHexKind = (kind: FieldKind) =>
+  kind !== "uint256" && kind !== "text" && kind !== "boolean";
+
+/** Lenient UI, strict domain: turn what was typed into what the schema takes. */
+function normalize(kind: FieldKind, raw: string): unknown {
+  if (kind === "boolean") return raw === "true";
+  return isHexKind(kind) ? normalizeHex(raw) : raw.trim();
+}
 
 // --- State --------------------------------------------------------------------
 
@@ -309,7 +326,7 @@ export function parseDraft(draft: DraftState): ParseResult {
   const scenarioCandidate: Record<string, unknown> = {};
   for (const field of ALL_FIELDS) {
     const raw = draft.values[field.id];
-    const value = isHexKind(field.kind) ? normalizeHex(raw) : raw.trim();
+    const value = normalize(field.kind, raw);
     if (field.id.startsWith("scenario."))
       setPath(scenarioCandidate, field.id.slice("scenario.".length), value);
     else setPath(envelopeCandidate, field.id, value);

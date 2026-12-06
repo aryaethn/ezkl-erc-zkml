@@ -73,13 +73,13 @@ export const erc8183Adapter: Adapter = (
       signature: "complete(uint256,bytes32,bytes)",
       args: [
         { name: "jobId", type: "uint256", value: scenario.jobId },
-        { name: "reason", type: "bytes32", value: erc8274.verificationDigest },
+        { name: "reason", type: "bytes32", value: erc8274.verificationDigest! },
         { name: "optParams", type: "bytes", value: "0x" },
       ],
       calldata: encodeFunctionData({
         abi: commerceAbi,
         functionName: "complete",
-        args: [jobId, erc8274.verificationDigest, "0x"],
+        args: [jobId, erc8274.verificationDigest!, "0x"],
       }),
     });
   }
@@ -91,13 +91,18 @@ export const erc8183Adapter: Adapter = (
       value: inferenceId,
       derivation: "= ERC-7992 inferenceId (I1)",
     },
-    {
-      name: "reason",
-      type: "bytes32",
-      value: erc8274.verificationDigest,
-      derivation:
-        "= ERC-8274 verificationDigest (I2), also in the ERC-8004 response document",
-    },
+    // Only a completed job has a reason (I2).
+    ...(erc8274.expectedValid
+      ? [
+          {
+            name: "reason",
+            type: "bytes32",
+            value: erc8274.verificationDigest!,
+            derivation:
+              "= ERC-8274 verificationDigest (I2), also in the ERC-8004 response document",
+          },
+        ]
+      : []),
     {
       name: "job outcome",
       type: "state",
@@ -121,10 +126,20 @@ export const erc8183Adapter: Adapter = (
           id: "settlement",
           status: "fail",
           message:
-            "Presentation refused: no complete, no reject; the job stays Submitted until it expires",
+            erc8274.outcome === "reverts"
+              ? `settle() reverts (${erc8274.revert!.error}): no complete, no reject; the job stays Submitted until it expires`
+              : "Presentation refused: no complete, no reject; the job stays Submitted until it expires",
           specQuote: ERC8274_SETTLEMENT_QUOTES.refuseOnFalse,
         },
   ];
 
-  return { pin: SPEC_PINS.erc8183, calls, records, checks };
+  return {
+    pin: SPEC_PINS.erc8183,
+    calls,
+    records,
+    checks,
+    outcome: erc8274.expectedValid
+      ? { pass: true, value: "completed" }
+      : { pass: false, value: "refused" },
+  };
 };

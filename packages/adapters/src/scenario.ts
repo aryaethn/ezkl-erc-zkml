@@ -44,6 +44,11 @@ export const scenarioSchema = z.object({
   jobId: uint256Decimal,
   /** Simulated block.timestamp for the ERC-8274 digest (seconds, uint256). */
   blockTimestamp: uint256Decimal,
+  /**
+   * ERC-7992 registry state: getModel(modelId) returns `deprecated`. The kit
+   * has no chain to read it from, so the scenario says it (V2).
+   */
+  modelDeprecated: z.boolean(),
 });
 
 export type Scenario = z.infer<typeof scenarioSchema>;
@@ -66,4 +71,5 @@ export const defaultScenario: Scenario = {
   agentId: "1",
   jobId: "7",
   blockTimestamp: "1796515200", // 2026-12-06T00:00:00Z
+  modelDeprecated: false,
 };

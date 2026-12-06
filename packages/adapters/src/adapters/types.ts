@@ -29,12 +29,33 @@ export type AdapterRecord = {
 
 export type CheckStatus = "pass" | "fail" | "warn" | "info";
 
+/** A Solidity revert: what an on-chain call would fail with. */
+export type Revert = {
+  /** Error name and arguments, for people: "OutputMismatch()". */
+  error: string;
+  /** ABI-encoded revert data, for machines: selector + arguments ("0x" if none). */
+  data: Hex;
+};
+
 export type AdapterCheck = {
   id: string;
   status: CheckStatus;
   message: string;
   /** Exact text from the pinned spec snapshot this check enforces. */
   specQuote?: string;
+  /** For a failing check: the revert the contract would raise (Phase 9). */
+  revert?: Revert;
+};
+
+/**
+ * The standard's overall result, one word a machine can compare (V5):
+ * ERC-7992 accepted | reverts, ERC-8274 valid | invalid | reverts,
+ * ERC-8004 100 | 0, ERC-8183 completed | refused.
+ */
+export type AdapterOutcome = {
+  pass: boolean;
+  value: string;
+  revert?: Revert;
 };
 
 export type AdapterResult = {
@@ -42,6 +63,7 @@ export type AdapterResult = {
   calls: AdapterCall[];
   records: AdapterRecord[];
   checks: AdapterCheck[];
+  outcome: AdapterOutcome;
 };
 
 /**

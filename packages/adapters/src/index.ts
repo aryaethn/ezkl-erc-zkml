@@ -39,7 +39,12 @@ export {
   normalizeHex,
 } from "./hex.ts";
 export { ezklV22TinyLinear } from "./fixtures/ezklV22TinyLinear.ts";
-export { erc7992Adapter, ERC7992_QUOTES } from "./adapters/erc7992.ts";
+export {
+  erc7992Adapter,
+  erc7992OutcomeOf,
+  ERC7992_QUOTES,
+  ERC7992_VERDICT_ERRORS,
+} from "./adapters/erc7992.ts";
 export { canonicalJson, type CanonicalValue } from "./canonicalJson.ts";
 export {
   ERC8183_QUOTES,
@@ -63,11 +68,24 @@ export type {
   Adapter,
   AdapterCall,
   AdapterCheck,
+  AdapterOutcome,
   AdapterRecord,
   AdapterResult,
   CheckStatus,
   ProofVerification,
+  Revert,
 } from "./adapters/types.ts";
+export {
+  buildVectorPack,
+  serializeVectorPack,
+  VECTOR_CASES,
+  VECTOR_FORMAT,
+  type ExpectedResult,
+  type VectorCase,
+  type VectorCaseDefinition,
+  type VectorPack,
+  type VerifyEvidence,
+} from "./vectors.ts";
 export { defaultScenario, scenarioSchema, type Scenario } from "./scenario.ts";
 export { SPEC_PINS, type SpecPin, type StandardId } from "./specs.ts";
 export { ADAPTERS } from "./adapters/index.ts";

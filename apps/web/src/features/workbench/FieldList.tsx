@@ -1,4 +1,5 @@
 import type { ActionDispatch } from "react";
+import { CheckboxInput } from "../../shared/forms/CheckboxInput";
 import { HexInput } from "../../shared/forms/HexInput";
 import { TextInput } from "../../shared/forms/TextInput";
 import { HIGHLIGHT_CLASS } from "../issues/highlights";
@@ -59,6 +60,14 @@ export function FieldList({
               return <HexInput {...shared} expectedBytes={20} />;
             case "bytes":
               return <HexInput {...shared} />;
+            case "boolean":
+              return (
+                <CheckboxInput
+                  label={field.label}
+                  checked={shared.value === "true"}
+                  onChange={(checked) => shared.onChange(String(checked))}
+                />
+              );
           }
         })();
         return (

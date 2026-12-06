@@ -16,8 +16,13 @@ import {
 } from "../mappingChoices.ts";
 import type { Scenario } from "../scenario.ts";
 import { SPEC_PINS } from "../specs.ts";
-import { checkErc7992Bindings } from "./erc7992.ts";
-import type { Adapter, AdapterCheck, ProofVerification } from "./types.ts";
+import { checkErc7992Bindings, ERC7992_VERDICT_ERRORS } from "./erc7992.ts";
+import type {
+  Adapter,
+  AdapterCheck,
+  AdapterOutcome,
+  ProofVerification,
+} from "./types.ts";
 
 // ERC-8274 wraps the ERC-7992 verifier (decisions G1-G4, 2026-12-06):
 //   IProofVerifier  = a bridge contract that calls ERC-7992 verifyInference
@@ -71,8 +76,10 @@ const uintToBytes32 = (value: string): Hex =>
 
 /**
  * Every ERC-8274 value derived from the envelope and scenario.
- * `expectedValid` assumes the proof itself is cryptographically valid
- * (checked in Phase 6); it is false whenever a binding check fails.
+ * `outcome` follows G2: the first failing ERC-7992 check decides. A verdict
+ * error gives "invalid" (verify() returns false); any other revert is
+ * re-raised, so verify() itself "reverts" and there is no digest. Until
+ * someone verifies, the proof itself is assumed valid.
  */
 export function erc8274Values(
   envelope: Envelope,
@@ -85,8 +92,15 @@ export function erc8274Values(
     envelope,
     proof.instances.map(BigInt),
     verification,
+    scenario.modelDeprecated,
   );
-  const expectedValid = bindings.every((check) => check.status !== "fail");
+  const failed = bindings.find((check) => check.status === "fail");
+  const outcome: "valid" | "invalid" | "reverts" = !failed
+    ? "valid"
+    : ERC7992_VERDICT_ERRORS.has(failed.revert!.error.replace(/\(.*$/, ""))
+      ? "invalid"
+      : "reverts";
+  const expectedValid = outcome === "valid";
 
   // Live mapping issues (Phase 8). Each returns the value and how it was made.
   const input =
@@ -188,6 +202,9 @@ export function erc8274Values(
 
   return {
     bindings,
+    outcome,
+    /** The revert verify() re-raises, when outcome is "reverts". */
+    revert: outcome === "reverts" ? failed!.revert : undefined,
     expectedValid,
     verified: verification !== undefined,
     inputHash,
@@ -202,7 +219,8 @@ export function erc8274Values(
     agentId,
     instanceId,
     chainId,
-    verificationDigest: digestFor(expectedValid),
+    /** Only a COMPLETED verification emits a digest; a revert has none. */
+    verificationDigest: outcome === "reverts" ? null : digestFor(expectedValid),
     digestFor,
   };
 }
@@ -290,24 +308,28 @@ export const erc8274Adapter: Adapter = (
       derivation:
         "keccak256(abi.encode(proofVerifier, proofProfile, keccak256(metadata)))",
     },
-    {
-      name: "verificationDigest",
-      type: "bytes32",
-      value: v.verificationDigest,
-      derivation: `keccak256(abi.encode(taskId, agentId, inputHash, outputHash, valid=${v.expectedValid}, agentProofProfile, timestamp, instanceId, chainId))`,
-    },
+    ...(v.verificationDigest
+      ? [
+          {
+            name: "verificationDigest",
+            type: "bytes32",
+            value: v.verificationDigest,
+            derivation: `keccak256(abi.encode(taskId, agentId, inputHash, outputHash, valid=${v.expectedValid}, agentProofProfile, timestamp, instanceId, chainId))`,
+          },
+        ]
+      : []),
   ];
 
   const checks: AdapterCheck[] = [
     {
       id: "expected-verdict",
       status: v.expectedValid ? "pass" : "fail",
-      message: v.expectedValid
-        ? `Expected verify() result: valid = true (${v.verified ? "bindings hold, proof verified" : "bindings hold; proof not verified yet"})`
-        : `Expected verify() result: valid = false (ERC-7992 binding failed: ${v.bindings
-            .filter((c) => c.status === "fail")
-            .map((c) => c.id)
-            .join(", ")})`,
+      message:
+        v.outcome === "valid"
+          ? `Expected verify() result: valid = true (${v.verified ? "bindings hold, proof verified" : "bindings hold; proof not verified yet"})`
+          : v.outcome === "invalid"
+            ? `Expected verify() result: valid = false (ERC-7992 ${v.bindings.find((c) => c.status === "fail")!.revert!.error})`
+            : `verify() reverts: ERC-7992 could not verify (${v.revert!.error}), and the bridge re-raises it (G2). No verdict, no digest.`,
       specQuote: ERC8274_QUOTES.verdict,
     },
     {
@@ -320,5 +342,10 @@ export const erc8274Adapter: Adapter = (
     },
   ];
 
-  return { pin: SPEC_PINS.erc8274, calls, records, checks };
+  const outcome: AdapterOutcome =
+    v.outcome === "reverts"
+      ? { pass: false, value: "reverts", revert: v.revert }
+      : { pass: v.expectedValid, value: v.outcome };
+
+  return { pin: SPEC_PINS.erc8274, calls, records, checks, outcome };
 };
