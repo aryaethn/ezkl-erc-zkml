@@ -1,5 +1,7 @@
 import type { AdapterResult, CheckStatus } from "@ezkl-erc-zkml/adapters";
 import { HexValue } from "../../shared/HexValue";
+import { SpecText } from "../../shared/SpecText";
+import { HIGHLIGHT_CLASS } from "../issues/highlights";
 
 const STATUS_CLASS: Record<CheckStatus, string> = {
   pass: "text-pass",
@@ -10,7 +12,16 @@ const STATUS_CLASS: Record<CheckStatus, string> = {
 
 // Renders any standard's AdapterResult: one component for all four columns,
 // which is what the shared result shape (decision F3) was for.
-export function StandardColumn({ result }: { result: AdapterResult }) {
+export function StandardColumn({
+  result,
+  highlighted,
+}: {
+  result: AdapterResult;
+  /** Argument and record names to outline (the selected mapping issue). */
+  highlighted: ReadonlySet<string>;
+}) {
+  const mark = (name: string) =>
+    highlighted.has(name) ? HIGHLIGHT_CLASS : undefined;
   const { pin, calls, records, checks } = result;
   const failing = checks.filter((check) => check.status === "fail").length;
   const headingId = `${pin.standard}-heading`;
@@ -52,11 +63,13 @@ export function StandardColumn({ result }: { result: AdapterResult }) {
             key={call.signature}
             className="space-y-1 border-l-2 border-line pl-2"
           >
-            <p className="text-xs text-fg-muted">{call.contract}</p>
+            <p className="text-xs wrap-anywhere text-fg-muted">
+              {call.contract}
+            </p>
             <p className="font-mono text-xs break-all">{call.signature}</p>
             <dl className="space-y-1 text-xs">
               {call.args.map((arg) => (
-                <div key={arg.name}>
+                <div key={arg.name} className={mark(arg.name)}>
                   <dt className="text-fg-muted">
                     {arg.name} <span className="font-mono">{arg.type}</span>
                   </dt>
@@ -83,7 +96,7 @@ export function StandardColumn({ result }: { result: AdapterResult }) {
         <h4 className="text-sm font-semibold text-fg-muted">Records</h4>
         <dl className="space-y-2 text-xs">
           {records.map((record) => (
-            <div key={record.name}>
+            <div key={record.name} className={mark(record.name)}>
               <dt>
                 {record.name}{" "}
                 <span className="text-fg-muted">: {record.derivation}</span>
@@ -113,7 +126,7 @@ export function StandardColumn({ result }: { result: AdapterResult }) {
                     Spec text
                   </summary>
                   <blockquote className="mt-1 border-l-2 border-line pl-2 text-fg-muted">
-                    {check.specQuote}
+                    <SpecText text={check.specQuote} />
                   </blockquote>
                 </details>
               )}

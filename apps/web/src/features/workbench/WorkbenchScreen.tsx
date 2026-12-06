@@ -1,11 +1,15 @@
 import {
   ADAPTERS,
   decodeEzklOutput,
+  MAPPING_ISSUES,
   summarizeProof,
   toEzklProofJson,
   type AdapterResult,
   type ProofVerification,
 } from "@ezkl-erc-zkml/adapters";
+import { useState } from "react";
+import { highlightsFor } from "../issues/highlights";
+import { MappingIssuesPanel } from "../issues/MappingIssuesPanel";
 import { useProofVerification } from "../verify/useProofVerification";
 import { VerifyPanel } from "../verify/VerifyPanel";
 import { EnvelopeEditor } from "./EnvelopeEditor";
@@ -18,6 +22,14 @@ export function WorkbenchScreen() {
   // The draft lives in WorkbenchProvider (shared with Home). Everything below
   // is derived from it.
   const { draft, dispatch } = useWorkbench();
+
+  // Which mapping issue is outlined in the columns. UI state: it changes what
+  // is SHOWN, not what is computed, so it stays local to this screen (and is
+  // forgotten on leaving it), unlike draft.choices, which lives in the draft.
+  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
+  const highlights = highlightsFor(
+    MAPPING_ISSUES.find((issue) => issue.id === selectedIssueId),
+  );
 
   // Derived on every render (P3: all four adapters take ~1 ms, so no memo
   // until a measurement says otherwise).
@@ -43,7 +55,7 @@ export function WorkbenchScreen() {
   const results: AdapterResult[] =
     envelope && scenario
       ? Object.values(ADAPTERS).map((adapter) =>
-          adapter(envelope, scenario, verified),
+          adapter(envelope, scenario, verified, draft.choices),
         )
       : [];
 
@@ -97,7 +109,7 @@ export function WorkbenchScreen() {
       {/* Three regions on wide screens, stacked on narrow ones.
           minmax(0, …): a grid column's minimum is normally its content's width,
           and one long hex string would then stretch the column off-screen. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,14rem)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,20rem)]">
         <section aria-labelledby="envelope-heading" className="space-y-3">
           <h2 id="envelope-heading" className="text-lg font-semibold">
             Envelope
@@ -106,6 +118,7 @@ export function WorkbenchScreen() {
             draft={draft}
             parsed={parsed}
             dispatch={dispatch}
+            highlighted={highlights.fields}
             evidence={evidence}
             verification={
               <VerifyPanel
@@ -122,7 +135,12 @@ export function WorkbenchScreen() {
               />
             }
           />
-          <ScenarioEditor draft={draft} parsed={parsed} dispatch={dispatch} />
+          <ScenarioEditor
+            draft={draft}
+            parsed={parsed}
+            dispatch={dispatch}
+            highlighted={highlights.fields}
+          />
         </section>
 
         <section
@@ -139,7 +157,11 @@ export function WorkbenchScreen() {
           ) : (
             <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
               {results.map((result) => (
-                <StandardColumn key={result.pin.standard} result={result} />
+                <StandardColumn
+                  key={result.pin.standard}
+                  result={result}
+                  highlighted={highlights.byStandard[result.pin.standard]}
+                />
               ))}
             </div>
           )}
@@ -171,9 +193,12 @@ export function WorkbenchScreen() {
               </li>
             ))}
           </ul>
-          <p className="text-xs text-fg-muted">
-            Mapping issues with resolution options arrive in Phase 8.
-          </p>
+          <MappingIssuesPanel
+            choices={draft.choices}
+            dispatch={dispatch}
+            selectedId={selectedIssueId}
+            onSelect={setSelectedIssueId}
+          />
         </section>
       </div>
     </div>

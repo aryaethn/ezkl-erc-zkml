@@ -8,8 +8,12 @@ import {
   toHex,
   type Hex,
 } from "viem";
-import { encodeProofBlob } from "../erc7992.ts";
+import { decodeOutput, encodeProofBlob } from "../erc7992.ts";
 import type { Envelope } from "../envelope.ts";
+import {
+  DEFAULT_MAPPING_CHOICES,
+  type MappingChoices,
+} from "../mappingChoices.ts";
 import type { Scenario } from "../scenario.ts";
 import { SPEC_PINS } from "../specs.ts";
 import { checkErc7992Bindings } from "./erc7992.ts";
@@ -22,8 +26,9 @@ import type { Adapter, AdapterCheck, ProofVerification } from "./types.ts";
 // The bridge's verify(inputHash, outputHash, metadata, proof):
 //   1. decodes metadata = (address erc7992Verifier, uint256 modelId)
 //   2. decodes proof    = (bytes output, bytes erc7992Proof)
-//   3. requires keccak256(output) == outputHash
-//   4. calls verifyInference(modelId, inputHash, output, erc7992Proof):
+//   3. requires outputHash to be the commitment to output (issue "output-hash")
+//   4. rebuilds inputCommitment from inputHash (issue "input-hash"), then
+//      calls verifyInference(modelId, inputCommitment, output, erc7992Proof):
 //      success -> true; ERC-7992 verdict errors (InvalidProof, ModelMismatch,
 //      InputCommitmentMismatch, OutputMismatch) -> false; any other revert is
 //      re-raised, as ERC-8274's reference implementation does.
@@ -52,6 +57,9 @@ export const ERC8274_QUOTES = {
   agentProofProfile:
     "For a verification attempt using a single inner verifier, `IAgentVerifier` MUST derive `agentProofProfile` from the concrete inner verifier configuration selected for that attempt:",
   uintIds: "Callers SHOULD encode uint256 IDs as bytes32",
+  taskIdExample: "bytes32 taskId = bytes32(jobId);",
+  proofSystemFormat:
+    "Identifies what kind of proof system this verifier implements. Returns a `{paradigm}/{variant}` string:",
   instanceId: "On Ethereum: `abi.encodePacked(address(this))`.",
   chainId:
     "encoding of its Chain Agnostic Improvement Proposal 2 (CAIP-2) identifier",
@@ -70,6 +78,7 @@ export function erc8274Values(
   envelope: Envelope,
   scenario: Scenario,
   verification?: ProofVerification,
+  choices: MappingChoices = DEFAULT_MAPPING_CHOICES,
 ) {
   const { model, inference, proof } = envelope;
   const bindings = checkErc7992Bindings(
@@ -79,8 +88,37 @@ export function erc8274Values(
   );
   const expectedValid = bindings.every((check) => check.status !== "fail");
 
-  const inputHash = inference.inputCommitment; // G1
-  const outputHash = keccak256(inference.output); // G1
+  // Live mapping issues (Phase 8). Each returns the value and how it was made.
+  const input =
+    choices.inputHash === "inputCommitment"
+      ? {
+          hash: inference.inputCommitment,
+          derivation: "= ERC-7992 inputCommitment (G1)",
+        }
+      : {
+          // instances[0] is EZKL's hash of the input (rule D3). Nonce-free: the
+          // bridge rebuilds inputCommitment from it and the nonce in the proof.
+          hash: toHex(BigInt(proof.instances[0] ?? 0), { size: 32 }),
+          derivation: "= EZKL input hash, instances[0] (alternative: no nonce)",
+        };
+  const output =
+    choices.outputHash === "keccakOutput"
+      ? {
+          hash: keccak256(inference.output),
+          derivation: "keccak256(ERC-7992 output) (G1)",
+        }
+      : {
+          hash: keccak256(
+            encodePacked(
+              ["uint256[]"],
+              [[...(decodeOutput(inference.output) ?? [])]],
+            ),
+          ),
+          derivation:
+            "keccak256(abi.encodePacked(uint256[] outputs)) (alternative)",
+        };
+  const inputHash = input.hash;
+  const outputHash = output.hash;
   const metadata = encodeAbiParameters(
     [{ type: "address" }, { type: "uint256" }],
     [scenario.contracts.erc7992Verifier, BigInt(model.modelId)],
@@ -153,7 +191,9 @@ export function erc8274Values(
     expectedValid,
     verified: verification !== undefined,
     inputHash,
+    inputHashDerivation: input.derivation,
     outputHash,
+    outputHashDerivation: output.derivation,
     metadata,
     proof: proofArg,
     proofProfile,
@@ -167,8 +207,13 @@ export function erc8274Values(
   };
 }
 
-export const erc8274Adapter: Adapter = (envelope, scenario, verification) => {
-  const v = erc8274Values(envelope, scenario, verification);
+export const erc8274Adapter: Adapter = (
+  envelope,
+  scenario,
+  verification,
+  choices,
+) => {
+  const v = erc8274Values(envelope, scenario, verification, choices);
 
   const calls = [
     {
@@ -212,13 +257,13 @@ export const erc8274Adapter: Adapter = (envelope, scenario, verification) => {
       name: "inputHash",
       type: "bytes32",
       value: v.inputHash,
-      derivation: "= ERC-7992 inputCommitment (G1)",
+      derivation: v.inputHashDerivation,
     },
     {
       name: "outputHash",
       type: "bytes32",
       value: v.outputHash,
-      derivation: "keccak256(ERC-7992 output) (G1)",
+      derivation: v.outputHashDerivation,
     },
     {
       name: "metadata",
@@ -264,13 +309,6 @@ export const erc8274Adapter: Adapter = (envelope, scenario, verification) => {
             .map((c) => c.id)
             .join(", ")})`,
       specQuote: ERC8274_QUOTES.verdict,
-    },
-    {
-      id: "output-carried-in-proof",
-      status: "info",
-      message:
-        "Lossy mapping: verify() receives only outputHash, but ERC-7992 needs the full output, so the output travels inside proof (G2).",
-      specQuote: ERC8274_QUOTES.outputHash,
     },
     {
       id: "chain-encoding",

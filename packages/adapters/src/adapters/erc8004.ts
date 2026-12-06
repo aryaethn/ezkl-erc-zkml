@@ -1,6 +1,16 @@
-import { encodeFunctionData, keccak256, parseAbi, stringToHex } from "viem";
+import {
+  encodeFunctionData,
+  keccak256,
+  parseAbi,
+  stringToHex,
+  type Hex,
+} from "viem";
 import { canonicalJson } from "../canonicalJson.ts";
 import type { Envelope } from "../envelope.ts";
+import {
+  DEFAULT_MAPPING_CHOICES,
+  type MappingChoices,
+} from "../mappingChoices.ts";
 import type { Scenario } from "../scenario.ts";
 import { SPEC_PINS } from "../specs.ts";
 import { erc7992Adapter } from "./erc7992.ts";
@@ -32,6 +42,8 @@ export const ERC8004_QUOTES = {
   response:
     "The *response* is a value between 0 and 100, which can be used as binary (0 for failed, 100 for passed) or with intermediate values for validations with a spectrum of outcomes.",
   tag: "*tag* allows for custom categorization or additional data.",
+  agentId:
+    "*agentId*: The ERC-721 tokenId assigned incrementally by the registry",
   requestCaller:
     "This function MUST be called by the owner or operator of *agentId*.",
   responseCaller:
@@ -45,9 +57,10 @@ export function erc8004Values(
   envelope: Envelope,
   scenario: Scenario,
   verification?: ProofVerification,
+  choices: MappingChoices = DEFAULT_MAPPING_CHOICES,
 ) {
   const erc7992 = erc7992Adapter(envelope, scenario, verification);
-  const erc8274 = erc8274Values(envelope, scenario, verification);
+  const erc8274 = erc8274Values(envelope, scenario, verification, choices);
   const record = (name: string) =>
     erc7992.records.find((r) => r.name === name)!.value;
 
@@ -65,7 +78,11 @@ export function erc8004Values(
       inferenceId: record("inferenceId"),
     },
   });
-  const requestHash = hashDocument(requestDocument);
+  // Live mapping issue "request-hash" (Phase 8).
+  const requestHash =
+    choices.requestHash === "requestDocument"
+      ? hashDocument(requestDocument)
+      : (record("inferenceId") as Hex);
 
   // H2 + H4: the verdict, the checks behind it, and the ERC-8274 event it matches.
   const response = erc8274.expectedValid ? 100 : 0;
@@ -90,6 +107,10 @@ export function erc8004Values(
     verified: erc8274.verified,
     requestDocument,
     requestHash,
+    requestHashDerivation:
+      choices.requestHash === "requestDocument"
+        ? "keccak256(request document) (H1)"
+        : "= ERC-7992 inferenceId (alternative: the document is NOT committed)",
     response,
     responseDocument,
     responseHash,
@@ -97,8 +118,13 @@ export function erc8004Values(
   };
 }
 
-export const erc8004Adapter: Adapter = (envelope, scenario, verification) => {
-  const v = erc8004Values(envelope, scenario, verification);
+export const erc8004Adapter: Adapter = (
+  envelope,
+  scenario,
+  verification,
+  choices,
+) => {
+  const v = erc8004Values(envelope, scenario, verification, choices);
   const registry = scenario.contracts.erc8004ValidationRegistry;
 
   const calls = [
@@ -163,7 +189,7 @@ export const erc8004Adapter: Adapter = (envelope, scenario, verification) => {
       name: "requestHash",
       type: "bytes32",
       value: v.requestHash,
-      derivation: "keccak256(request document) (H1)",
+      derivation: v.requestHashDerivation,
     },
     {
       name: "response document",
@@ -185,13 +211,6 @@ export const erc8004Adapter: Adapter = (envelope, scenario, verification) => {
       status: v.response === 100 ? ("pass" as const) : ("fail" as const),
       message: `Expected response = ${v.response} (binary, H2; ${v.verified ? "proof verified" : "proof not verified yet"})`,
       specQuote: ERC8004_QUOTES.response,
-    },
-    {
-      id: "request-commits-to-proof",
-      status: "info" as const,
-      message:
-        "requestHash is not inferenceId: it must commit to everything the validator needs (proof included); inferenceId is carried inside the request instead.",
-      specQuote: ERC8004_QUOTES.requestHash,
     },
   ];
 

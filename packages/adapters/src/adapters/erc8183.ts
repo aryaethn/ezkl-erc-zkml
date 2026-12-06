@@ -21,6 +21,7 @@ export const ERC8183_QUOTES = {
   deliverable:
     "`deliverable` (`bytes32`) is a reference to submitted work (e.g. hash of off-chain deliverable, IPFS CID, attestation commitment).",
   reason: "`reason` MAY be `bytes32(0)` or an attestation hash (OPTIONAL).",
+  jobIdType: "function fund(uint256 jobId, uint256 expectedBudget) external",
   evaluatorContract:
     "MAY be a **smart contract** that performs arbitrary checks",
 } as const;
@@ -29,15 +30,22 @@ export const ERC8274_SETTLEMENT_QUOTES = {
     "On `true` it passes `verificationDigest` as the `reason` argument to ERC-8183's `complete`.",
   refuseOnFalse:
     "on `false` it refuses that presentation and leaves the job open",
+  rejectIfProviderOnly:
+    "Passing `verificationDigest` as the `bytes32 reason` argument to `complete` (or to `reject`, where `settle()` is restricted to the job's provider) gives observers a domain-bound commitment they can independently verify.",
 } as const;
 
-export const erc8183Adapter: Adapter = (envelope, scenario, verification) => {
+export const erc8183Adapter: Adapter = (
+  envelope,
+  scenario,
+  verification,
+  choices,
+) => {
   const inferenceId = erc7992Adapter(
     envelope,
     scenario,
     verification,
   ).records.find((r) => r.name === "inferenceId")!.value as `0x${string}`;
-  const erc8274 = erc8274Values(envelope, scenario, verification);
+  const erc8274 = erc8274Values(envelope, scenario, verification, choices);
   const jobId = BigInt(scenario.jobId);
   const commerce = scenario.contracts.erc8183Commerce;
 

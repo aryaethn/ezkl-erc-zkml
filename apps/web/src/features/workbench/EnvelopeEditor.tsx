@@ -14,6 +14,7 @@ type EnvelopeEditorProps = {
   evidence: EvidenceSummary;
   /** Slot: the verification UI, rendered under the evidence. */
   verification: ReactNode;
+  highlighted: ReadonlySet<string>;
 };
 
 export type EvidenceSummary = {
@@ -34,6 +35,7 @@ export function EnvelopeEditor({
   dispatch,
   evidence,
   verification,
+  highlighted,
 }: EnvelopeEditorProps) {
   return (
     // A <form> groups the inputs for assistive tech. Pressing Enter in an input
@@ -48,6 +50,7 @@ export function EnvelopeEditor({
         draft={draft}
         errors={parsed.errors}
         dispatch={dispatch}
+        highlighted={highlighted}
       />
 
       <section aria-labelledby="evidence-heading" className="space-y-2 text-sm">

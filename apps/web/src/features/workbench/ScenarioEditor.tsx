@@ -11,6 +11,7 @@ type ScenarioEditorProps = {
   draft: DraftState;
   parsed: ParseResult;
   dispatch: ActionDispatch<[action: DraftAction]>;
+  highlighted: ReadonlySet<string>;
 };
 
 // The scenario: where and how the inference is used (chain, ids, contracts).
@@ -20,8 +21,13 @@ export function ScenarioEditor({
   draft,
   parsed,
   dispatch,
+  highlighted,
 }: ScenarioEditorProps) {
   const scenarioErrors = Object.keys(parsed.errors).filter((id) =>
+    id.startsWith("scenario."),
+  ).length;
+  // A collapsed section hides its outlines, so the summary says so.
+  const shown = [...highlighted].filter((id) =>
     id.startsWith("scenario."),
   ).length;
   return (
@@ -30,6 +36,9 @@ export function ScenarioEditor({
         Scenario
         {scenarioErrors > 0 && (
           <span className="text-fail"> ({scenarioErrors} invalid)</span>
+        )}
+        {shown > 0 && (
+          <span className="text-accent"> · {shown} shown inside</span>
         )}
       </summary>
       <form
@@ -42,6 +51,7 @@ export function ScenarioEditor({
           draft={draft}
           errors={parsed.errors}
           dispatch={dispatch}
+          highlighted={highlighted}
         />
       </form>
     </details>

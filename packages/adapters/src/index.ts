@@ -71,3 +71,16 @@ export type {
 export { defaultScenario, scenarioSchema, type Scenario } from "./scenario.ts";
 export { SPEC_PINS, type SpecPin, type StandardId } from "./specs.ts";
 export { ADAPTERS } from "./adapters/index.ts";
+export {
+  DEFAULT_MAPPING_CHOICES,
+  type MappingChoices,
+} from "./mappingChoices.ts";
+export {
+  chosenOptionId,
+  MAPPING_ISSUES,
+  type IssueKind,
+  type IssueOption,
+  type IssueQuote,
+  type IssueTarget,
+  type MappingIssue,
+} from "./mappingIssues.ts";

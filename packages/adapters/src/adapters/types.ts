@@ -1,5 +1,6 @@
 import type { Address, Hex } from "viem";
 import type { Envelope } from "../envelope.ts";
+import type { MappingChoices } from "../mappingChoices.ts";
 import type { Scenario } from "../scenario.ts";
 import type { SpecPin } from "../specs.ts";
 
@@ -56,9 +57,14 @@ export type ProofVerification = {
   reason?: string;
 };
 
-/** An adapter is a pure function: same inputs, same output, no side effects. */
+/**
+ * An adapter is a pure function: same inputs, same output, no side effects.
+ * `choices` picks the resolution of each live mapping issue (Phase 8);
+ * omitted, the kit's defaults apply.
+ */
 export type Adapter = (
   envelope: Envelope,
   scenario: Scenario,
   verification?: ProofVerification,
+  choices?: MappingChoices,
 ) => AdapterResult;

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MAPPING_CHOICES,
   defaultScenario,
   type EzklLoad,
   envelopeSchema,
@@ -6,6 +7,7 @@ import {
   normalizeHex,
   scenarioSchema,
   type Envelope,
+  type MappingChoices,
   type Scenario,
 } from "@ezkl-erc-zkml/adapters";
 import { EXAMPLE_ARTIFACTS } from "../verify/exampleArtifacts";
@@ -174,6 +176,11 @@ export type DraftState = {
   source: DraftSource;
   /** Placeholder text for fields that could not be derived (K4). */
   hints: Partial<Record<FieldId, string>>;
+  /**
+   * How the live mapping issues are resolved (Phase 8). Domain state, like the
+   * fields: it changes what the adapters output, so it lives in the draft.
+   */
+  choices: MappingChoices;
 };
 
 export type DraftSource =
@@ -199,6 +206,7 @@ function draftFrom(envelope: Envelope, scenario: Scenario): DraftState {
     artifacts: EXAMPLE_ARTIFACTS,
     source: { kind: "example" },
     hints: {},
+    choices: DEFAULT_MAPPING_CHOICES,
   };
 }
 
@@ -211,12 +219,24 @@ export type DraftAction =
   | { type: "fieldChanged"; field: FieldId; value: string }
   | { type: "fieldLeft"; field: FieldId }
   | { type: "exampleLoaded" }
+  | ChoiceChanged
+  | { type: "choicesReset" }
   | {
       type: "artifactsLoaded";
       load: EzklLoad;
       artifacts: ArtifactUrls;
       source: DraftSource;
     };
+
+// One action variant per MappingChoices key, so `value` must be an option of
+// that key: { key: "inputHash", value: "inferenceId" } does not type-check.
+export type ChoiceChanged = {
+  [K in keyof MappingChoices]: {
+    type: "choiceChanged";
+    key: K;
+    value: MappingChoices[K];
+  };
+}[keyof MappingChoices];
 
 // A reducer is a pure function: (old state, event) -> new state. It never
 // mutates `state`; it returns a new object, which is how React notices change.
@@ -234,9 +254,17 @@ export function draftReducer(
       return { ...state, touched: { ...state.touched, [action.field]: true } };
     case "exampleLoaded":
       return initialDraft;
+    case "choiceChanged":
+      return {
+        ...state,
+        choices: { ...state.choices, [action.key]: action.value },
+      };
+    case "choicesReset":
+      return { ...state, choices: DEFAULT_MAPPING_CHOICES };
     case "artifactsLoaded": {
-      // New evidence; derived claims replace the old ones. modelId, uri and the
-      // scenario are kept (K6): they describe where the proof is used.
+      // New evidence; derived claims replace the old ones. modelId, uri, the
+      // scenario (K6) and the mapping choices are kept: they describe where
+      // and how the proof is used, not the proof.
       const { claims, evidence } = action.load;
       const missing =
         "Drop network.onnx / network.compiled on Home to compute this";
@@ -259,6 +287,7 @@ export function draftReducer(
           ...(claims.modelHash ? {} : { "model.modelHash": missing }),
           ...(claims.circuitHash ? {} : { "model.circuitHash": missing }),
         },
+        choices: state.choices,
       };
     }
   }

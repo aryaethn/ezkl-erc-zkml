@@ -1,6 +1,7 @@
 import type { ActionDispatch } from "react";
 import { HexInput } from "../../shared/forms/HexInput";
 import { TextInput } from "../../shared/forms/TextInput";
+import { HIGHLIGHT_CLASS } from "../issues/highlights";
 import type {
   DraftAction,
   DraftState,
@@ -13,6 +14,8 @@ type FieldListProps = {
   draft: DraftState;
   errors: ParseResult["errors"];
   dispatch: ActionDispatch<[action: DraftAction]>;
+  /** Field ids to outline (the selected mapping issue). */
+  highlighted: ReadonlySet<string>;
 };
 
 // Renders any list of field sections. Owns no state: it shows `draft` and
@@ -22,6 +25,7 @@ export function FieldList({
   draft,
   errors,
   dispatch,
+  highlighted,
 }: FieldListProps) {
   return sections.map((section) => (
     // <fieldset> + <legend>: screen readers say "Model commitment, group"
@@ -41,20 +45,30 @@ export function FieldList({
           error: draft.touched[field.id] ? errors[field.id] : undefined,
           placeholder: draft.hints[field.id],
         };
-        switch (field.kind) {
-          case "text":
-            return <TextInput key={field.id} {...shared} />;
-          case "uint256":
-            return <TextInput key={field.id} {...shared} inputMode="numeric" />;
-          case "bytes32":
-            return <HexInput key={field.id} {...shared} expectedBytes={32} />;
-          case "bytes4":
-            return <HexInput key={field.id} {...shared} expectedBytes={4} />;
-          case "address":
-            return <HexInput key={field.id} {...shared} expectedBytes={20} />;
-          case "bytes":
-            return <HexInput key={field.id} {...shared} />;
-        }
+        const input = (() => {
+          switch (field.kind) {
+            case "text":
+              return <TextInput {...shared} />;
+            case "uint256":
+              return <TextInput {...shared} inputMode="numeric" />;
+            case "bytes32":
+              return <HexInput {...shared} expectedBytes={32} />;
+            case "bytes4":
+              return <HexInput {...shared} expectedBytes={4} />;
+            case "address":
+              return <HexInput {...shared} expectedBytes={20} />;
+            case "bytes":
+              return <HexInput {...shared} />;
+          }
+        })();
+        return (
+          <div
+            key={field.id}
+            className={highlighted.has(field.id) ? HIGHLIGHT_CLASS : undefined}
+          >
+            {input}
+          </div>
+        );
       })}
     </fieldset>
   ));
