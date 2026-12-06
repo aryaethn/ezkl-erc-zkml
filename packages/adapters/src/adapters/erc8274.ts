@@ -13,7 +13,7 @@ import type { Envelope } from "../envelope.ts";
 import type { Scenario } from "../scenario.ts";
 import { SPEC_PINS } from "../specs.ts";
 import { checkErc7992Bindings } from "./erc7992.ts";
-import type { Adapter, AdapterCheck } from "./types.ts";
+import type { Adapter, AdapterCheck, ProofVerification } from "./types.ts";
 
 // ERC-8274 wraps the ERC-7992 verifier (decisions G1-G4, 2026-12-06):
 //   IProofVerifier  = a bridge contract that calls ERC-7992 verifyInference
@@ -66,9 +66,17 @@ const uintToBytes32 = (value: string): Hex =>
  * `expectedValid` assumes the proof itself is cryptographically valid
  * (checked in Phase 6); it is false whenever a binding check fails.
  */
-export function erc8274Values(envelope: Envelope, scenario: Scenario) {
+export function erc8274Values(
+  envelope: Envelope,
+  scenario: Scenario,
+  verification?: ProofVerification,
+) {
   const { model, inference, proof } = envelope;
-  const bindings = checkErc7992Bindings(envelope, proof.instances.map(BigInt));
+  const bindings = checkErc7992Bindings(
+    envelope,
+    proof.instances.map(BigInt),
+    verification,
+  );
   const expectedValid = bindings.every((check) => check.status !== "fail");
 
   const inputHash = inference.inputCommitment; // G1
@@ -143,6 +151,7 @@ export function erc8274Values(envelope: Envelope, scenario: Scenario) {
   return {
     bindings,
     expectedValid,
+    verified: verification !== undefined,
     inputHash,
     outputHash,
     metadata,
@@ -158,8 +167,8 @@ export function erc8274Values(envelope: Envelope, scenario: Scenario) {
   };
 }
 
-export const erc8274Adapter: Adapter = (envelope, scenario) => {
-  const v = erc8274Values(envelope, scenario);
+export const erc8274Adapter: Adapter = (envelope, scenario, verification) => {
+  const v = erc8274Values(envelope, scenario, verification);
 
   const calls = [
     {
@@ -249,7 +258,7 @@ export const erc8274Adapter: Adapter = (envelope, scenario) => {
       id: "expected-verdict",
       status: v.expectedValid ? "pass" : "fail",
       message: v.expectedValid
-        ? "Expected verify() result: valid = true (bindings hold; proof validity assumed until Phase 6)"
+        ? `Expected verify() result: valid = true (${v.verified ? "bindings hold, proof verified" : "bindings hold; proof not verified yet"})`
         : `Expected verify() result: valid = false (ERC-7992 binding failed: ${v.bindings
             .filter((c) => c.status === "fail")
             .map((c) => c.id)

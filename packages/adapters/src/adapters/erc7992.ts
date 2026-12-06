@@ -14,7 +14,7 @@ import {
 } from "../erc7992.ts";
 import { BN254_FIELD_MODULUS, EZKL_PROOF_SYSTEM_NAME } from "../ezkl.ts";
 import { SPEC_PINS } from "../specs.ts";
-import type { Adapter, AdapterCheck } from "./types.ts";
+import type { Adapter, AdapterCheck, ProofVerification } from "./types.ts";
 
 // ABIs as human-readable signatures (decision F4), copied from the spec's
 // Solidity interfaces IERCZKMLRegistry and IERCZKMLVerifier.
@@ -39,7 +39,7 @@ export const ERC7992_QUOTES = {
     "@return inferenceId keccak256(abi.encodePacked(modelId, inputCommitment, output))",
 } as const;
 
-export const erc7992Adapter: Adapter = (envelope, scenario) => {
+export const erc7992Adapter: Adapter = (envelope, scenario, verification) => {
   const { model, inference, proof } = envelope;
   const instances = proof.instances.map(BigInt);
   const proofBlob = encodeProofBlob(proof.bytes, instances, inference.nonce);
@@ -128,7 +128,7 @@ export const erc7992Adapter: Adapter = (envelope, scenario) => {
     pin: SPEC_PINS.erc7992,
     calls,
     records,
-    checks: checkErc7992Bindings(envelope, instances),
+    checks: checkErc7992Bindings(envelope, instances, verification),
   };
 };
 
@@ -140,6 +140,7 @@ export const erc7992Adapter: Adapter = (envelope, scenario) => {
 export function checkErc7992Bindings(
   envelope: Parameters<Adapter>[0],
   instances: bigint[],
+  verification?: ProofVerification,
 ): AdapterCheck[] {
   const { model, inference } = envelope;
   const checks: AdapterCheck[] = [];
@@ -217,11 +218,42 @@ export function checkErc7992Bindings(
     );
   }
 
-  checks.push({
-    id: "not-checked-here",
-    status: "info",
-    message:
-      "Not checked by the adapter: the proof's cryptographic validity (EZKL verifier, Phase 6) and ModelMismatch (needs the verifying key file, not just vkHash).",
-  });
+  // Phase 6: what only running the verifier can tell.
+  if (!verification) {
+    checks.push({
+      id: "proof-verified",
+      status: "info",
+      message:
+        "Proof not verified yet: press Verify proof (EZKL runs in a Web Worker).",
+    });
+  } else {
+    checks.push(
+      verification.vkMatches
+        ? {
+            id: "model-binding",
+            status: "pass",
+            message: "The verifying key used hashes to vkHash",
+          }
+        : {
+            id: "model-binding",
+            status: "fail",
+            message:
+              "ModelMismatch: the verifying key used does not hash to vkHash",
+            specQuote: ERC7992_QUOTES.revertOnFailure,
+          },
+      verification.proofValid
+        ? {
+            id: "proof-verified",
+            status: "pass",
+            message: "The EZKL verifier accepted the proof",
+          }
+        : {
+            id: "proof-verified",
+            status: "fail",
+            message: `InvalidProof: ${verification.reason ?? "the EZKL verifier rejected the proof"}`,
+            specQuote: ERC7992_QUOTES.revertOnFailure,
+          },
+    );
+  }
   return checks;
 }

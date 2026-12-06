@@ -1,4 +1,4 @@
-import type { ActionDispatch } from "react";
+import type { ActionDispatch, ReactNode } from "react";
 import { FieldList } from "./FieldList";
 import {
   ENVELOPE_SECTIONS,
@@ -12,6 +12,8 @@ type EnvelopeEditorProps = {
   parsed: ParseResult;
   dispatch: ActionDispatch<[action: DraftAction]>;
   evidence: EvidenceSummary;
+  /** Slot: the verification UI, rendered under the evidence. */
+  verification: ReactNode;
 };
 
 export type EvidenceSummary = {
@@ -28,6 +30,7 @@ export function EnvelopeEditor({
   parsed,
   dispatch,
   evidence,
+  verification,
 }: EnvelopeEditorProps) {
   return (
     // A <form> groups the inputs for assistive tech. Pressing Enter in an input
@@ -72,6 +75,7 @@ export function EnvelopeEditor({
               : "does not decode as uint256[]"}
           </dd>
         </dl>
+        {verification}
       </section>
     </form>
   );

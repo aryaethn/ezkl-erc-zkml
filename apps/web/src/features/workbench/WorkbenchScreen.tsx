@@ -2,9 +2,14 @@ import {
   ADAPTERS,
   decodeEzklOutput,
   summarizeProof,
+  toEzklProofJson,
   type AdapterResult,
+  type ProofVerification,
 } from "@ezkl-erc-zkml/adapters";
 import { useReducer } from "react";
+import { EXAMPLE_ARTIFACTS } from "../verify/exampleArtifacts";
+import { useProofVerification } from "../verify/useProofVerification";
+import { VerifyPanel } from "../verify/VerifyPanel";
 import { EnvelopeEditor } from "./EnvelopeEditor";
 import { ScenarioEditor } from "./ScenarioEditor";
 import { StandardColumn } from "./StandardColumn";
@@ -18,18 +23,33 @@ export function WorkbenchScreen() {
   // until a measurement says otherwise).
   const parsed = parseDraft(draft);
   const { envelope, scenario } = parsed;
+  const { backend, proof } = draft.evidence;
+  const proofSummary = summarizeProof(proof.bytes);
+
+  // Phase 6: a real verdict. The key names what a result is ABOUT: the
+  // evidence, plus the claimed vkHash (the ModelMismatch check depends on it).
+  // Editing other claims keeps the verdict: the proof itself did not change.
+  const verificationKey = `${proofSummary.keccak256}:${proof.instances.join(",")}:${envelope?.model.vkHash}`;
+  const verification = useProofVerification(verificationKey);
+  const verified: ProofVerification | undefined =
+    verification.state.status === "done"
+      ? {
+          proofValid: verification.state.result.proofValid,
+          vkMatches: verification.state.result.vkMatches,
+          reason: verification.state.result.reason,
+        }
+      : undefined;
+
   const results: AdapterResult[] =
     envelope && scenario
-      ? Object.values(ADAPTERS).map((adapter) => adapter(envelope, scenario))
+      ? Object.values(ADAPTERS).map((adapter) =>
+          adapter(envelope, scenario, verified),
+        )
       : [];
 
-  const { backend, proof } = draft.evidence;
   const evidence = {
     backend,
-    proof: {
-      ...summarizeProof(proof.bytes),
-      instances: proof.instances.length,
-    },
+    proof: { ...proofSummary, instances: proof.instances.length },
     // Decoded from the CLAIMED output field, so editing it changes this number.
     claimedOutput: envelope
       ? decodeEzklOutput(envelope.inference.output, backend.outputScale)
@@ -73,6 +93,20 @@ export function WorkbenchScreen() {
             parsed={parsed}
             dispatch={dispatch}
             evidence={evidence}
+            verification={
+              <VerifyPanel
+                state={verification.state}
+                onVerify={() =>
+                  envelope &&
+                  verification.run({
+                    proofJson: toEzklProofJson(proof),
+                    vkHash: envelope.model.vkHash,
+                    artifacts: EXAMPLE_ARTIFACTS,
+                  })
+                }
+                onCancel={verification.cancel}
+              />
+            }
           />
           <ScenarioEditor draft={draft} parsed={parsed} dispatch={dispatch} />
         </section>

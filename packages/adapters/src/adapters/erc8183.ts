@@ -31,11 +31,13 @@ export const ERC8274_SETTLEMENT_QUOTES = {
     "on `false` it refuses that presentation and leaves the job open",
 } as const;
 
-export const erc8183Adapter: Adapter = (envelope, scenario) => {
-  const inferenceId = erc7992Adapter(envelope, scenario).records.find(
-    (r) => r.name === "inferenceId",
-  )!.value as `0x${string}`;
-  const erc8274 = erc8274Values(envelope, scenario);
+export const erc8183Adapter: Adapter = (envelope, scenario, verification) => {
+  const inferenceId = erc7992Adapter(
+    envelope,
+    scenario,
+    verification,
+  ).records.find((r) => r.name === "inferenceId")!.value as `0x${string}`;
+  const erc8274 = erc8274Values(envelope, scenario, verification);
   const jobId = BigInt(scenario.jobId);
   const commerce = scenario.contracts.erc8183Commerce;
 

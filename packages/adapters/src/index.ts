@@ -20,6 +20,9 @@ export {
   decodeEzklOutput,
   EZKL_PROOF_SYSTEM_NAME,
   feltFromLittleEndianHex,
+  feltToLittleEndianHex,
+  toEzklProofJson,
+  vkMatchesHash,
   type EzklArtifacts,
   type EzklClaim,
 } from "./ezkl.ts";
@@ -60,6 +63,7 @@ export type {
   AdapterRecord,
   AdapterResult,
   CheckStatus,
+  ProofVerification,
 } from "./adapters/types.ts";
 export { defaultScenario, scenarioSchema, type Scenario } from "./scenario.ts";
 export { SPEC_PINS, type SpecPin, type StandardId } from "./specs.ts";

@@ -5,7 +5,7 @@ import type { Scenario } from "../scenario.ts";
 import { SPEC_PINS } from "../specs.ts";
 import { erc7992Adapter } from "./erc7992.ts";
 import { ERC8274_PROOF_SYSTEM, erc8274Values } from "./erc8274.ts";
-import type { Adapter } from "./types.ts";
+import type { Adapter, ProofVerification } from "./types.ts";
 
 // ERC-8004 Validation Registry (decisions H1-H4, 2026-12-06):
 //   H1 request document: everything ERC-7992 verifyInference needs, with
@@ -41,9 +41,13 @@ export const ERC8004_QUOTES = {
 const hashDocument = (json: string) => keccak256(stringToHex(json));
 
 /** The request and response documents and their hashes. */
-export function erc8004Values(envelope: Envelope, scenario: Scenario) {
-  const erc7992 = erc7992Adapter(envelope, scenario);
-  const erc8274 = erc8274Values(envelope, scenario);
+export function erc8004Values(
+  envelope: Envelope,
+  scenario: Scenario,
+  verification?: ProofVerification,
+) {
+  const erc7992 = erc7992Adapter(envelope, scenario, verification);
+  const erc8274 = erc8274Values(envelope, scenario, verification);
   const record = (name: string) =>
     erc7992.records.find((r) => r.name === name)!.value;
 
@@ -83,6 +87,7 @@ export function erc8004Values(envelope: Envelope, scenario: Scenario) {
   const responseHash = hashDocument(responseDocument);
 
   return {
+    verified: erc8274.verified,
     requestDocument,
     requestHash,
     response,
@@ -92,8 +97,8 @@ export function erc8004Values(envelope: Envelope, scenario: Scenario) {
   };
 }
 
-export const erc8004Adapter: Adapter = (envelope, scenario) => {
-  const v = erc8004Values(envelope, scenario);
+export const erc8004Adapter: Adapter = (envelope, scenario, verification) => {
+  const v = erc8004Values(envelope, scenario, verification);
   const registry = scenario.contracts.erc8004ValidationRegistry;
 
   const calls = [
@@ -178,7 +183,7 @@ export const erc8004Adapter: Adapter = (envelope, scenario) => {
     {
       id: "validation-verdict",
       status: v.response === 100 ? ("pass" as const) : ("fail" as const),
-      message: `Expected response = ${v.response} (binary, H2; proof validity assumed until Phase 6)`,
+      message: `Expected response = ${v.response} (binary, H2; ${v.verified ? "proof verified" : "proof not verified yet"})`,
       specQuote: ERC8004_QUOTES.response,
     },
     {

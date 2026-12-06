@@ -43,5 +43,22 @@ export type AdapterResult = {
   checks: AdapterCheck[];
 };
 
+/**
+ * Result of actually running the backend verifier on THIS envelope's evidence
+ * (Phase 6). Absent until someone verifies.
+ */
+export type ProofVerification = {
+  /** The backend verifier accepted the proof bytes + public instances. */
+  proofValid: boolean;
+  /** The verifying key that was used hashes (rule D2) to the envelope's vkHash. */
+  vkMatches: boolean;
+  /** Why the verifier rejected, when it did. */
+  reason?: string;
+};
+
 /** An adapter is a pure function: same inputs, same output, no side effects. */
-export type Adapter = (envelope: Envelope, scenario: Scenario) => AdapterResult;
+export type Adapter = (
+  envelope: Envelope,
+  scenario: Scenario,
+  verification?: ProofVerification,
+) => AdapterResult;

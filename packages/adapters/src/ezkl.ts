@@ -1,4 +1,4 @@
-import { toHex, type Hex } from "viem";
+import { hexToBytes, toHex, type Hex } from "viem";
 import { z } from "zod";
 import {
   commitArtifact,
@@ -141,4 +141,34 @@ export function buildEzklEnvelope(
       instances: instances.map((felt) => felt.toString()),
     },
   });
+}
+
+// --- Phase 6: handing the envelope's evidence to EZKL's verifier --------------
+
+/** Inverse of feltFromLittleEndianHex: field element -> 32-byte little-endian hex. */
+export function feltToLittleEndianHex(felt: bigint): string {
+  if (felt < 0n || felt >= 2n ** 256n)
+    throw new Error(`Not a 32-byte value: ${felt}`);
+  return felt.toString(16).padStart(64, "0").match(/../g)!.reverse().join("");
+}
+
+/**
+ * Rebuilds the proof.json EZKL's verifier reads, FROM THE ENVELOPE'S EVIDENCE,
+ * so a verdict is always about this envelope, not about some file on disk.
+ * These four fields are the minimum the v22 engine accepts (tested 2026-12-06).
+ */
+export function toEzklProofJson(proof: Envelope["proof"]) {
+  return {
+    instances: [
+      proof.instances.map((value) => feltToLittleEndianHex(BigInt(value))),
+    ],
+    proof: Array.from(hexToBytes(proof.bytes)),
+    transcript_type: "EVM",
+    commitment: "KZG",
+  };
+}
+
+/** ModelMismatch check: does this verifying key hash (rule D2) to vkHash? */
+export function vkMatchesHash(vk: Uint8Array, vkHash: Hex): boolean {
+  return commitArtifact(COMMITMENT_DOMAINS.vk, vk) === vkHash;
 }
