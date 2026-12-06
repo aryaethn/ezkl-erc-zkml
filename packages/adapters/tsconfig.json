@@ -1,0 +1,22 @@
+{
+  // Internal package: no build step. Consumers (Vite in apps/web) compile the
+  // TypeScript source directly; this config only type-checks it.
+  // src/ must run in BOTH the browser and Node, so it gets neither DOM nor Node
+  // types: using window, document, fs or Buffer here is a type error.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["src"]
+}
