@@ -1,5 +1,5 @@
-# Checks every push to main and every pull request (decisions C1, C2).
-# The same commands you run locally; nothing here is CI-only.
+# Checks every push to main and every pull request (decisions C1, C2), and
+# deploys main to GitHub Pages once the checks pass (decision P2).
 name: CI
 
 on:
@@ -79,3 +79,53 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 14
+
+  # GitHub Pages (decisions P1-P3). Runs only for pushes to main, and only
+  # after BOTH jobs above pass (`needs`), so a broken build never goes live.
+  deploy:
+    needs: [check, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job may publish: write access to Pages, plus a short-lived
+    # identity token (OIDC) that proves to Pages this run is from this repo.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # The "github-pages" environment records each deployment and its URL.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Never cancel a deployment halfway; the next one waits its turn.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The site lives at https://aryaethn.github.io/ezkl-erc-zkml/, so every
+      # URL in the build must start with /ezkl-erc-zkml/ (see vite.config.ts).
+      - name: Build for GitHub Pages
+        run: pnpm build
+        env:
+          BASE_PATH: /ezkl-erc-zkml/
+
+      # Deep links (P3): GitHub serves 404.html for any path it has no file
+      # for, e.g. /ezkl-erc-zkml/workbench. As a copy of index.html, it starts
+      # the app, and the router shows the right screen.
+      - name: Add the deep-link fallback
+        run: cp apps/web/dist/index.html apps/web/dist/404.html
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/web/dist
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

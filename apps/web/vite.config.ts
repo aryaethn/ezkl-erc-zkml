@@ -2,16 +2,19 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-// EZKL's WASM build uses shared memory (SharedArrayBuffer). Browsers only allow
-// that on "cross-origin isolated" pages, which needs these two headers
-// (decision W5). Every file the page loads must then be same-origin or
-// explicitly allow embedding (ours are: fonts are self-hosted).
+// "Cross-origin isolation" (decision W5): only EZKL's MULTI-threaded mode
+// needs it (shared memory). We verify single-threaded, and tested on
+// 2026-12-06 that verification works without these headers in all three
+// browsers, which is why GitHub Pages (no custom headers) can host the app.
+// They stay in the DEV server only (decision P4), so development still shows
+// any isolation problem early; `vite preview` and the e2e tests run without
+// them, like GitHub Pages.
 const crossOriginIsolation = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
-// Why a plugin instead of Vite's `server.headers` / `preview.headers` options:
+// Why a plugin instead of Vite's `server.headers` option:
 // those headers are missing on "304 Not Modified" responses. WebKit checks the
 // 304 itself, so re-loading the worker script (after Cancel) was blocked by
 // Cross-Origin-Embedder-Policy. A middleware that runs first sets the headers
@@ -29,12 +32,16 @@ function crossOriginIsolationHeaders(): Plugin {
   return {
     name: "cross-origin-isolation-headers",
     configureServer: (server) => void server.middlewares.use(middleware),
-    configurePreviewServer: (server) => void server.middlewares.use(middleware),
   };
 }
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Where the app lives on its host. "/" locally. GitHub Pages serves it from
+  // a sub-folder, https://aryaethn.github.io/ezkl-erc-zkml/, so the deploy
+  // job builds with BASE_PATH=/ezkl-erc-zkml/ and every file URL in the
+  // build starts with it (decision P1).
+  base: process.env.BASE_PATH ?? "/",
   // tailwindcss() scans your source files for class names and generates
   // only the CSS for the classes you actually use.
   plugins: [react(), tailwindcss(), crossOriginIsolationHeaders()],

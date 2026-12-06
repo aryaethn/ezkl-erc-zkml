@@ -13,7 +13,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("verifies in a Web Worker without freezing the page", async ({ page }) => {
-  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  // Like GitHub Pages (no custom headers, decision P4): verification must
+  // work WITHOUT cross-origin isolation.
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
   await expect(
     column(page, "ERC-7992").getByText(/Proof not verified yet/),
   ).toBeVisible();
