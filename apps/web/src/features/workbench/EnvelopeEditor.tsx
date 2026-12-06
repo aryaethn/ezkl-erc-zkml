@@ -1,12 +1,11 @@
 import type { ActionDispatch } from "react";
-import { HexInput } from "../../shared/forms/HexInput";
-import { TextInput } from "../../shared/forms/TextInput";
+import { FieldList } from "./FieldList";
 import {
-  FIELD_SECTIONS,
+  ENVELOPE_SECTIONS,
   type DraftAction,
   type DraftState,
   type ParseResult,
-} from "./envelopeDraft";
+} from "./workbenchDraft";
 
 type EnvelopeEditorProps = {
   draft: DraftState;
@@ -38,46 +37,12 @@ export function EnvelopeEditor({
       onSubmit={(event) => event.preventDefault()}
       className="space-y-6"
     >
-      {FIELD_SECTIONS.map((section) => (
-        // <fieldset> + <legend>: screen readers say "Model commitment, group"
-        // before the first field, so each label has its context.
-        <fieldset key={section.title} className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold text-fg-muted">
-            {section.title}
-          </legend>
-          {section.fields.map((field) => {
-            const shared = {
-              label: field.label,
-              value: draft.values[field.id],
-              onChange: (value: string) =>
-                dispatch({ type: "fieldChanged", field: field.id, value }),
-              onBlur: () => dispatch({ type: "fieldLeft", field: field.id }),
-              // Errors appear once a field has been left, not while first typing.
-              error: draft.touched[field.id]
-                ? parsed.errors[field.id]
-                : undefined,
-            };
-            switch (field.kind) {
-              case "text":
-                return <TextInput key={field.id} {...shared} />;
-              case "uint256":
-                return (
-                  <TextInput key={field.id} {...shared} inputMode="numeric" />
-                );
-              case "bytes32":
-                return (
-                  <HexInput key={field.id} {...shared} expectedBytes={32} />
-                );
-              case "bytes4":
-                return (
-                  <HexInput key={field.id} {...shared} expectedBytes={4} />
-                );
-              case "bytes":
-                return <HexInput key={field.id} {...shared} />;
-            }
-          })}
-        </fieldset>
-      ))}
+      <FieldList
+        sections={ENVELOPE_SECTIONS}
+        draft={draft}
+        errors={parsed.errors}
+        dispatch={dispatch}
+      />
 
       <section aria-labelledby="evidence-heading" className="space-y-2 text-sm">
         <h3 id="evidence-heading" className="font-semibold text-fg-muted">

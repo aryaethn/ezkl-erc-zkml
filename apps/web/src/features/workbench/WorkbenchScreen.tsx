@@ -1,15 +1,28 @@
-import { decodeEzklOutput, summarizeProof } from "@ezkl-erc-zkml/adapters";
+import {
+  ADAPTERS,
+  decodeEzklOutput,
+  summarizeProof,
+  type AdapterResult,
+} from "@ezkl-erc-zkml/adapters";
 import { useReducer } from "react";
 import { EnvelopeEditor } from "./EnvelopeEditor";
-import { draftReducer, initialDraft, parseDraft } from "./envelopeDraft";
+import { ScenarioEditor } from "./ScenarioEditor";
+import { StandardColumn } from "./StandardColumn";
+import { draftReducer, initialDraft, parseDraft } from "./workbenchDraft";
 
 export function WorkbenchScreen() {
-  // The ONLY state on this screen: the draft. Everything else is derived.
+  // The ONLY state on this screen: the draft. Everything below is derived.
   const [draft, dispatch] = useReducer(draftReducer, initialDraft);
 
-  // Derived during render, on every render. Both are cheap (microseconds), so
-  // no useMemo: memoize only when a measurement says it is needed.
+  // Derived on every render (P3: all four adapters take ~1 ms, so no memo
+  // until a measurement says otherwise).
   const parsed = parseDraft(draft);
+  const { envelope, scenario } = parsed;
+  const results: AdapterResult[] =
+    envelope && scenario
+      ? Object.values(ADAPTERS).map((adapter) => adapter(envelope, scenario))
+      : [];
+
   const { backend, proof } = draft.evidence;
   const evidence = {
     backend,
@@ -18,10 +31,19 @@ export function WorkbenchScreen() {
       instances: proof.instances.length,
     },
     // Decoded from the CLAIMED output field, so editing it changes this number.
-    claimedOutput: parsed.envelope
-      ? decodeEzklOutput(parsed.envelope.inference.output, backend.outputScale)
+    claimedOutput: envelope
+      ? decodeEzklOutput(envelope.inference.output, backend.outputScale)
       : null,
   };
+
+  const problems = results.flatMap((result) =>
+    result.checks
+      .filter((check) => check.status === "fail" || check.status === "warn")
+      .map((check) => ({
+        ...check,
+        standard: result.pin.title.split(":")[0]!,
+      })),
+  );
 
   return (
     <div className="space-y-4">
@@ -38,10 +60,10 @@ export function WorkbenchScreen() {
         </button>
       </div>
 
-      {/* Three columns on wide screens, stacked on narrow ones.
+      {/* Three regions on wide screens, stacked on narrow ones.
           minmax(0, …): a grid column's minimum is normally its content's width,
           and one long hex string would then stretch the column off-screen. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)_minmax(0,16rem)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,14rem)]">
         <section aria-labelledby="envelope-heading" className="space-y-3">
           <h2 id="envelope-heading" className="text-lg font-semibold">
             Envelope
@@ -52,6 +74,7 @@ export function WorkbenchScreen() {
             dispatch={dispatch}
             evidence={evidence}
           />
+          <ScenarioEditor draft={draft} parsed={parsed} dispatch={dispatch} />
         </section>
 
         <section
@@ -61,25 +84,17 @@ export function WorkbenchScreen() {
           <h2 id="standards-heading" className="text-lg font-semibold">
             Standards
           </h2>
-          <p className="text-sm text-fg-muted">
-            The four ERC columns arrive in Phase 4. Until then, the parsed
-            envelope they will read, live:
-          </p>
-          <pre className="overflow-x-auto rounded-lg bg-surface-sunken p-3 font-mono text-xs">
-            {parsed.envelope
-              ? JSON.stringify(
-                  {
-                    ...parsed.envelope,
-                    proof: {
-                      bytes: `${evidence.proof.bytes} bytes…`,
-                      instances: parsed.envelope.proof.instances,
-                    },
-                  },
-                  null,
-                  2,
-                )
-              : "Envelope invalid: fix the highlighted fields."}
-          </pre>
+          {results.length === 0 ? (
+            <p className="text-sm text-fail">
+              Fix the invalid fields to see the four standards.
+            </p>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+              {results.map((result) => (
+                <StandardColumn key={result.pin.standard} result={result} />
+              ))}
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="issues-heading" className="space-y-3">
@@ -90,14 +105,26 @@ export function WorkbenchScreen() {
               its text without moving focus. */}
           <p
             role="status"
-            className={parsed.errorCount ? "text-fail" : "text-pass"}
+            className={
+              parsed.errorCount || problems.length ? "text-fail" : "text-pass"
+            }
           >
             {parsed.errorCount
               ? `${parsed.errorCount} invalid field${parsed.errorCount === 1 ? "" : "s"}`
-              : "Envelope valid"}
+              : problems.length
+                ? `${problems.length} failing check${problems.length === 1 ? "" : "s"}`
+                : "All four standards pass"}
           </p>
-          <p className="text-sm text-fg-muted">
-            Mapping issues arrive in Phase 8.
+          <ul className="space-y-2 text-sm">
+            {problems.map((problem) => (
+              <li key={`${problem.standard}-${problem.id}`}>
+                <span className="font-semibold">{problem.standard}</span>:{" "}
+                {problem.message}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-fg-muted">
+            Mapping issues with resolution options arrive in Phase 8.
           </p>
         </section>
       </div>
