@@ -16,3 +16,8 @@ dist/
 
 # Product spec: kept local, not in git (decided 2026-12-06)
 /Verifiable Inference Interop Kit Product Spec.md
+
+# Playwright output
+playwright-report/
+test-results/
+blob-report/

@@ -27,6 +27,7 @@ class VerifierClient {
       { type: "module" },
     );
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if (worker !== this.worker) return; // a stopped worker's late message
       const waiting = this.pending.get(data.id);
       if (!waiting) return; // cancelled meanwhile
       this.pending.delete(data.id);
@@ -34,6 +35,10 @@ class VerifierClient {
       else waiting.reject(new Error(data.message));
     };
     worker.onerror = (event) => {
+      // Ignore errors from a worker we already stopped. (WebKit fires one when a
+      // worker is terminated while still loading; without this check it failed
+      // the NEW worker's requests. Found by the WebKit end-to-end test.)
+      if (worker !== this.worker) return;
       // The worker itself crashed (e.g. failed to load): fail everyone waiting.
       this.failAll(
         new Error(event.message || "Verifier worker failed to start"),
@@ -61,8 +66,13 @@ class VerifierClient {
    * the whole worker. The next verify() starts a fresh one (and reloads WASM).
    */
   cancel(): void {
-    this.worker?.terminate();
-    this.worker = null;
+    const worker = this.worker;
+    this.worker = null; // first, so the stopped worker's handlers see it is stale
+    if (worker) {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+    }
     this.failAll(new VerificationCancelled());
   }
 
