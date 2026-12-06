@@ -13,7 +13,10 @@ export function ScreenPlaceholder({
 }: ScreenPlaceholderProps) {
   return (
     <section className="max-w-2xl space-y-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      {/* tabIndex={-1}: focusable by script after navigation, not by Tab. */}
+      <h1 tabIndex={-1} className="text-2xl font-semibold">
+        {title}
+      </h1>
       <p className="text-fg-muted">{purpose}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm">
         {planned.map((item) => (

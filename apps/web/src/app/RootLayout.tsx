@@ -1,0 +1,25 @@
+import { HeadContent, Outlet } from "@tanstack/react-router";
+import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { TopBar } from "./TopBar";
+import { useFocusHeadingOnNavigate } from "./useFocusHeadingOnNavigate";
+
+// The layout every screen renders inside (the root route's component).
+export function RootLayout() {
+  useFocusHeadingOnNavigate();
+
+  return (
+    <>
+      {/* Renders the matched routes' <title> (React 19 hoists it into <head>). */}
+      <HeadContent />
+      <div className="flex min-h-dvh flex-col">
+        <TopBar />
+        <main className="flex-1 p-4">
+          {/* The matched child route's component renders here. */}
+          <Outlet />
+        </main>
+      </div>
+      {/* Shows only in development; omitted from production builds. */}
+      <TanStackRouterDevtools position="bottom-right" />
+    </>
+  );
+}
