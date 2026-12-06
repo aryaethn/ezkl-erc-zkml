@@ -1,0 +1,5 @@
+# Proving key: 329 MB, prover-only (regenerate with make_proof.py)
+prover-only/
+
+# Test SRS: 4 MB, INSECURE (gen_srs), regenerate with make_proof.py
+artifacts/kzg.srs

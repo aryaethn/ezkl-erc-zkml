@@ -1,6 +1,28 @@
 // Public API of @ezkl-erc-zkml/adapters. Consumers import from here only,
 // never from deep paths, so files inside the package can move freely.
 
+export {
+  canonicalProofSystemName,
+  commitArtifact,
+  COMMITMENT_DOMAINS,
+  decodeOutput,
+  encodeOutput,
+  encodeProofBlob,
+  INPUT_COMMITMENT_DOMAIN,
+  inputCommitmentOf,
+  MAX_UINT256,
+  proofSystemIdFromName,
+  uint256Decimal,
+} from "./erc7992.ts";
+export {
+  BN254_FIELD_MODULUS,
+  buildEzklEnvelope,
+  decodeEzklOutput,
+  EZKL_PROOF_SYSTEM_NAME,
+  feltFromLittleEndianHex,
+  type EzklArtifacts,
+  type EzklClaim,
+} from "./ezkl.ts";
 export { envelopeSchema, summarizeProof, type Envelope } from "./envelope.ts";
 export {
   byteLength,

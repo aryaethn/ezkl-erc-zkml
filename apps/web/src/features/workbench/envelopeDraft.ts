@@ -9,17 +9,17 @@ import {
 // The form renders from this list, the draft is keyed by these ids, and each id
 // is the envelope path that schema errors report ("model.vkHash").
 
-type FieldKind = "bytes32" | "bytes" | "text";
+type FieldKind = "bytes32" | "bytes4" | "bytes" | "uint256" | "text";
 
 export const FIELD_SECTIONS = [
   {
     title: "Model commitment",
     fields: [
-      { id: "model.modelId", label: "modelId", kind: "bytes32" },
+      { id: "model.modelId", label: "modelId", kind: "uint256" },
       { id: "model.modelHash", label: "modelHash", kind: "bytes32" },
       { id: "model.circuitHash", label: "circuitHash", kind: "bytes32" },
       { id: "model.vkHash", label: "vkHash", kind: "bytes32" },
-      { id: "model.proofSystemId", label: "proofSystemId", kind: "bytes32" },
+      { id: "model.proofSystemId", label: "proofSystemId", kind: "bytes4" },
       { id: "model.uri", label: "uri", kind: "text" },
     ],
   },
@@ -34,10 +34,6 @@ export const FIELD_SECTIONS = [
       },
       { id: "inference.output", label: "output", kind: "bytes" },
     ],
-  },
-  {
-    title: "Backend",
-    fields: [{ id: "backend.version", label: "EZKL version", kind: "text" }],
   },
 ] as const satisfies readonly {
   title: string;
@@ -59,8 +55,8 @@ export type DraftState = {
   values: Record<FieldId, string>;
   /** Fields the user has left at least once; errors show only for these. */
   touched: Partial<Record<FieldId, true>>;
-  /** Not editable in the form (17 KB); shown as a summary. */
-  proof: Envelope["proof"];
+  /** Evidence, not claims: read-only here (Phase 7 replaces it via artifact intake). */
+  evidence: Pick<Envelope, "backend" | "proof">;
 };
 
 function draftFromEnvelope(envelope: Envelope): DraftState {
@@ -71,7 +67,11 @@ function draftFromEnvelope(envelope: Envelope): DraftState {
       (envelope[section] as Record<string, unknown>)[key],
     );
   }
-  return { values, touched: {}, proof: envelope.proof };
+  return {
+    values,
+    touched: {},
+    evidence: { backend: envelope.backend, proof: envelope.proof },
+  };
 }
 
 export const initialDraft = draftFromEnvelope(ezklV22TinyLinear);
@@ -116,17 +116,20 @@ export type ParseResult = {
 
 export function parseDraft(draft: DraftState): ParseResult {
   const candidate: Record<string, Record<string, string>> = {
-    backend: { id: "ezkl" },
     model: {},
     inference: {},
   };
   for (const field of ALL_FIELDS) {
     const [section, key] = field.id.split(".") as [string, string];
     const raw = draft.values[field.id];
-    candidate[section]![key] = field.kind === "text" ? raw : normalizeHex(raw);
+    const isHex =
+      field.kind === "bytes32" ||
+      field.kind === "bytes4" ||
+      field.kind === "bytes";
+    candidate[section]![key] = isHex ? normalizeHex(raw) : raw.trim();
   }
 
-  const result = envelopeSchema.safeParse({ ...candidate, proof: draft.proof });
+  const result = envelopeSchema.safeParse({ ...candidate, ...draft.evidence });
   if (result.success)
     return { envelope: result.data, errors: {}, errorCount: 0 };
 
@@ -135,5 +138,6 @@ export function parseDraft(draft: DraftState): ParseResult {
     const id = issue.path.join(".") as FieldId;
     errors[id] ??= issue.message; // keep the first message per field
   }
-  return { envelope: null, errors, errorCount: result.error.issues.length };
+  // Count FIELDS, not issues: one field can fail more than one check.
+  return { envelope: null, errors, errorCount: Object.keys(errors).length };
 }

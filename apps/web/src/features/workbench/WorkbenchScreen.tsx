@@ -1,4 +1,4 @@
-import { summarizeProof } from "@ezkl-erc-zkml/adapters";
+import { decodeEzklOutput, summarizeProof } from "@ezkl-erc-zkml/adapters";
 import { useReducer } from "react";
 import { EnvelopeEditor } from "./EnvelopeEditor";
 import { draftReducer, initialDraft, parseDraft } from "./envelopeDraft";
@@ -10,7 +10,18 @@ export function WorkbenchScreen() {
   // Derived during render, on every render. Both are cheap (microseconds), so
   // no useMemo: memoize only when a measurement says it is needed.
   const parsed = parseDraft(draft);
-  const proofSummary = summarizeProof(draft.proof);
+  const { backend, proof } = draft.evidence;
+  const evidence = {
+    backend,
+    proof: {
+      ...summarizeProof(proof.bytes),
+      instances: proof.instances.length,
+    },
+    // Decoded from the CLAIMED output field, so editing it changes this number.
+    claimedOutput: parsed.envelope
+      ? decodeEzklOutput(parsed.envelope.inference.output, backend.outputScale)
+      : null,
+  };
 
   return (
     <div className="space-y-4">
@@ -39,7 +50,7 @@ export function WorkbenchScreen() {
             draft={draft}
             parsed={parsed}
             dispatch={dispatch}
-            proofSummary={proofSummary}
+            evidence={evidence}
           />
         </section>
 
@@ -57,7 +68,13 @@ export function WorkbenchScreen() {
           <pre className="overflow-x-auto rounded-lg bg-surface-sunken p-3 font-mono text-xs">
             {parsed.envelope
               ? JSON.stringify(
-                  { ...parsed.envelope, proof: `${proofSummary.bytes} bytes…` },
+                  {
+                    ...parsed.envelope,
+                    proof: {
+                      bytes: `${evidence.proof.bytes} bytes…`,
+                      instances: parsed.envelope.proof.instances,
+                    },
+                  },
                   null,
                   2,
                 )

@@ -8,6 +8,8 @@ type TextInputProps = {
   onChange: (value: string) => void;
   onBlur: () => void;
   error?: string;
+  /** "numeric" shows a number keypad on phones. */
+  inputMode?: "text" | "numeric";
 };
 
 export function TextInput({
@@ -16,6 +18,7 @@ export function TextInput({
   onChange,
   onBlur,
   error,
+  inputMode,
 }: TextInputProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -33,6 +36,7 @@ export function TextInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
+        inputMode={inputMode}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy({
           errorId,
