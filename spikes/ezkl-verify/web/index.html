@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EZKL verify spike</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+      pre { background: #f4f4f5; padding: 1rem; overflow-x: auto; }
+      #frames { font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <h1>EZKL in-browser verify spike</h1>
+    <p>
+      Frame counter (driven by JavaScript, so it stops when the main thread is busy):
+      <strong id="frames">0</strong>
+    </p>
+    <p>
+      <button id="run" data-version="v22">Verify v22 proof</button>
+      <button id="run-v23" data-version="v23">Verify v23 proof (if present)</button>
+    </p>
+    <pre id="log">Loading…</pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

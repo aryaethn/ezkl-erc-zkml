@@ -1,0 +1,13 @@
+# Python environments (recreate with uv)
+prover/.venv-*/
+__pycache__/
+
+# Proving keys: 138 MB each and prover-only
+prover/prover-only/
+
+# JS
+web/node_modules/
+web/dist/
+
+# Test SRS files (4 MB each, insecure, regenerate with prover/make_proof.py)
+**/kzg.srs
