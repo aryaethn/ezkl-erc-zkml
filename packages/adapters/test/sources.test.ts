@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEzklEnvelope,
   ERC7992_QUOTES,
+  ERC8274_QUOTES,
   ezklV22TinyLinear,
 } from "../src/index.ts";
 
@@ -10,9 +11,11 @@ const repo = new URL("../../../", import.meta.url);
 const text = (path: string) => readFileSync(new URL(path, repo), "utf8");
 
 describe("spec quotes match the pinned snapshots", () => {
-  const spec = text("specs/erc-7992.md");
   it.each(Object.entries(ERC7992_QUOTES))("ERC-7992 %s", (_name, quote) => {
-    expect(spec).toContain(quote);
+    expect(text("specs/erc-7992.md")).toContain(quote);
+  });
+  it.each(Object.entries(ERC8274_QUOTES))("ERC-8274 %s", (_name, quote) => {
+    expect(text("specs/erc-8274.md")).toContain(quote);
   });
 });
 

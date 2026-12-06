@@ -1,5 +1,6 @@
-import { z } from "zod";
 import type { Address } from "viem";
+import { z } from "zod";
+import { uint256Decimal } from "./erc7992.ts";
 
 // The scenario: WHERE and HOW an inference is used (decision F5). The envelope
 // describes one inference; the scenario holds everything else a call needs.
@@ -21,7 +22,17 @@ export const scenarioSchema = z.object({
   contracts: z.object({
     erc7992Registry: address,
     erc7992Verifier: address,
+    /** ERC-8274 IProofVerifier wrapping the ERC-7992 verifier (G2). */
+    erc8274ProofVerifier: address,
+    /** ERC-8274 IAgentVerifier; its address is the digest's instanceId. */
+    erc8274AgentVerifier: address,
   }),
+  /** The agent's ERC-8004 id (uint256). ERC-8274 uses bytes32(agentId) (G4). */
+  agentId: uint256Decimal,
+  /** The ERC-8183 job id (uint256). ERC-8274 uses taskId = bytes32(jobId) (G4). */
+  jobId: uint256Decimal,
+  /** Simulated block.timestamp for the ERC-8274 digest (seconds, uint256). */
+  blockTimestamp: uint256Decimal,
 });
 
 export type Scenario = z.infer<typeof scenarioSchema>;
@@ -32,5 +43,10 @@ export const defaultScenario: Scenario = {
   contracts: {
     erc7992Registry: "0x7992000000000000000000000000000000000001",
     erc7992Verifier: "0x7992000000000000000000000000000000000002",
+    erc8274ProofVerifier: "0x8274000000000000000000000000000000000001",
+    erc8274AgentVerifier: "0x8274000000000000000000000000000000000002",
   },
+  agentId: "1",
+  jobId: "7",
+  blockTimestamp: "1796515200", // 2026-12-06T00:00:00Z
 };

@@ -128,16 +128,16 @@ export const erc7992Adapter: Adapter = (envelope, scenario) => {
     pin: SPEC_PINS.erc7992,
     calls,
     records,
-    checks: checkBindings(envelope, instances),
+    checks: checkErc7992Bindings(envelope, instances),
   };
 };
 
 /**
  * What a conforming ERC-7992 verifier for EZKL would check BEFORE running the
- * proof itself: do the claims match the evidence? Each failure corresponds to
+ * proof itself (reused by the ERC-8274 adapter, which wraps ERC-7992): do the claims match the evidence? Each failure corresponds to
  * a revert the spec requires.
  */
-function checkBindings(
+export function checkErc7992Bindings(
   envelope: Parameters<Adapter>[0],
   instances: bigint[],
 ): AdapterCheck[] {

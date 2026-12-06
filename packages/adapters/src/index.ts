@@ -34,6 +34,12 @@ export {
 } from "./hex.ts";
 export { ezklV22TinyLinear } from "./fixtures/ezklV22TinyLinear.ts";
 export { erc7992Adapter, ERC7992_QUOTES } from "./adapters/erc7992.ts";
+export {
+  ERC8274_PROOF_SYSTEM,
+  ERC8274_QUOTES,
+  erc8274Adapter,
+  erc8274Values,
+} from "./adapters/erc8274.ts";
 export type {
   Adapter,
   AdapterCall,
