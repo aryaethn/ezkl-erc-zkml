@@ -17,6 +17,9 @@ type EnvelopeEditorProps = {
 };
 
 export type EvidenceSummary = {
+  source: string;
+  /** Trust note about the SRS the proof is verified against (K5). */
+  srs: { text: string; warn: boolean };
   backend: { id: string; version: string; outputScale: number };
   proof: { bytes: number; keccak256: string; instances: number };
   /** Decoded from the claimed output; null if it doesn't decode. */
@@ -54,6 +57,12 @@ export function EnvelopeEditor({
         {/* <dl>: a description list, the semantic element for label/value
             pairs. Screen readers announce each <dd> with its <dt>. */}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          <dt className="text-fg-muted">Source</dt>
+          <dd>{evidence.source}</dd>
+          <dt className="text-fg-muted">SRS</dt>
+          <dd className={evidence.srs.warn ? "text-warn" : undefined}>
+            {evidence.srs.text}
+          </dd>
           <dt className="text-fg-muted">Backend</dt>
           <dd>
             EZKL {evidence.backend.version}, output scale 2^

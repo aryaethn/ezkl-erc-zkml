@@ -1,5 +1,6 @@
 import {
   defaultScenario,
+  type EzklLoad,
   envelopeSchema,
   ezklV22TinyLinear,
   normalizeHex,
@@ -7,6 +8,8 @@ import {
   type Envelope,
   type Scenario,
 } from "@ezkl-erc-zkml/adapters";
+import { EXAMPLE_ARTIFACTS } from "../verify/exampleArtifacts";
+import type { ArtifactUrls } from "../verify/protocol";
 
 // The Workbench's editable state: the envelope's claims AND the scenario.
 // Both are edited as strings in one draft; both are parsed into typed values
@@ -163,9 +166,24 @@ export type DraftState = {
   values: Record<FieldId, string>;
   /** Fields the user has left at least once; errors show only for these. */
   touched: Partial<Record<FieldId, true>>;
-  /** Evidence, not claims: read-only here (Phase 7 replaces it via artifact intake). */
+  /** Evidence, not claims: read-only here, replaced by loading files on Home. */
   evidence: Pick<Envelope, "backend" | "proof">;
+  /** The files the worker verifies with (vk, settings, SRS). */
+  artifacts: ArtifactUrls;
+  /** Where the evidence came from. */
+  source: DraftSource;
+  /** Placeholder text for fields that could not be derived (K4). */
+  hints: Partial<Record<FieldId, string>>;
 };
+
+export type DraftSource =
+  | { kind: "example" }
+  | {
+      kind: "files";
+      names: string[];
+      /** SHA-256 of the SRS file, shown so it can be compared (K5). */
+      srsSha256: string;
+    };
 
 function draftFrom(envelope: Envelope, scenario: Scenario): DraftState {
   const values = {} as Record<FieldId, string>;
@@ -178,6 +196,9 @@ function draftFrom(envelope: Envelope, scenario: Scenario): DraftState {
     values,
     touched: {},
     evidence: { backend: envelope.backend, proof: envelope.proof },
+    artifacts: EXAMPLE_ARTIFACTS,
+    source: { kind: "example" },
+    hints: {},
   };
 }
 
@@ -189,7 +210,13 @@ export const initialDraft = draftFrom(ezklV22TinyLinear, defaultScenario);
 export type DraftAction =
   | { type: "fieldChanged"; field: FieldId; value: string }
   | { type: "fieldLeft"; field: FieldId }
-  | { type: "exampleLoaded" };
+  | { type: "exampleLoaded" }
+  | {
+      type: "artifactsLoaded";
+      load: EzklLoad;
+      artifacts: ArtifactUrls;
+      source: DraftSource;
+    };
 
 // A reducer is a pure function: (old state, event) -> new state. It never
 // mutates `state`; it returns a new object, which is how React notices change.
@@ -207,6 +234,33 @@ export function draftReducer(
       return { ...state, touched: { ...state.touched, [action.field]: true } };
     case "exampleLoaded":
       return initialDraft;
+    case "artifactsLoaded": {
+      // New evidence; derived claims replace the old ones. modelId, uri and the
+      // scenario are kept (K6): they describe where the proof is used.
+      const { claims, evidence } = action.load;
+      const missing =
+        "Drop network.onnx / network.compiled on Home to compute this";
+      return {
+        values: {
+          ...state.values,
+          "model.modelHash": claims.modelHash ?? "",
+          "model.circuitHash": claims.circuitHash ?? "",
+          "model.vkHash": claims.vkHash,
+          "model.proofSystemId": claims.proofSystemId,
+          "inference.nonce": claims.nonce,
+          "inference.inputCommitment": claims.inputCommitment,
+          "inference.output": claims.output,
+        },
+        touched: {},
+        evidence,
+        artifacts: action.artifacts,
+        source: action.source,
+        hints: {
+          ...(claims.modelHash ? {} : { "model.modelHash": missing }),
+          ...(claims.circuitHash ? {} : { "model.circuitHash": missing }),
+        },
+      };
+    }
   }
 }
 

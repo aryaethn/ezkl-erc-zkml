@@ -1,5 +1,6 @@
 import { HeadContent, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { WorkbenchProvider } from "../features/workbench/WorkbenchProvider";
 import { TopBar } from "./TopBar";
 import { useFocusHeadingOnNavigate } from "./useFocusHeadingOnNavigate";
 
@@ -15,7 +16,10 @@ export function RootLayout() {
         <TopBar />
         <main className="flex-1 p-4">
           {/* The matched child route's component renders here. */}
-          <Outlet />
+          {/* Above the routes, so its state outlives screen changes (K3). */}
+          <WorkbenchProvider>
+            <Outlet />
+          </WorkbenchProvider>
         </main>
       </div>
       {/* Shows only in development; omitted from production builds. */}

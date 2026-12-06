@@ -7,6 +7,7 @@ import {
   ezklV22TinyLinear,
   feltFromLittleEndianHex,
   feltToLittleEndianHex,
+  loadEzklArtifacts,
   toEzklProofJson,
   vkMatchesHash,
   type ProofVerification,
@@ -86,5 +87,30 @@ describe("adapters with a verification result", () => {
     const wrongKey = { proofValid: true, vkMatches: false };
     expect(statusOf(wrongKey, "model-binding")).toBe("fail");
     expect(erc8274Values(e, s, wrongKey).expectedValid).toBe(false);
+  });
+});
+
+describe("loadEzklArtifacts (K4: model files optional)", () => {
+  const files = {
+    vk: new Uint8Array(artifact("vk.key")),
+    settings: JSON.parse(artifact("settings.json").toString("utf8")),
+    proof: JSON.parse(artifact("proof.json").toString("utf8")),
+  };
+
+  it("without network.onnx / network.compiled: no modelHash / circuitHash, everything else derived", () => {
+    const { evidence, claims } = loadEzklArtifacts(files, e.inference.nonce);
+    expect(claims.modelHash).toBeUndefined();
+    expect(claims.circuitHash).toBeUndefined();
+    expect(claims.vkHash).toBe(e.model.vkHash);
+    expect(claims.inputCommitment).toBe(e.inference.inputCommitment);
+    expect(evidence.proof).toEqual(e.proof);
+  });
+
+  it("a fresh nonce changes inputCommitment and nothing in the evidence", () => {
+    const fresh = loadEzklArtifacts(files, `0x${"22".repeat(32)}`);
+    expect(fresh.claims.inputCommitment).not.toBe(e.inference.inputCommitment);
+    expect(fresh.evidence).toEqual(
+      loadEzklArtifacts(files, e.inference.nonce).evidence,
+    );
   });
 });

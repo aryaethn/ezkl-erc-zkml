@@ -23,8 +23,11 @@ export {
   feltToLittleEndianHex,
   toEzklProofJson,
   vkMatchesHash,
+  loadEzklArtifacts,
   type EzklArtifacts,
   type EzklClaim,
+  type EzklFiles,
+  type EzklLoad,
 } from "./ezkl.ts";
 export { envelopeSchema, summarizeProof, type Envelope } from "./envelope.ts";
 export {

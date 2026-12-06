@@ -8,6 +8,8 @@ type TextInputProps = {
   onChange: (value: string) => void;
   onBlur: () => void;
   error?: string;
+  /** Shown when the field is empty, e.g. how to fill it. */
+  placeholder?: string;
   /** "numeric" shows a number keypad on phones. */
   inputMode?: "text" | "numeric";
 };
@@ -18,6 +20,7 @@ export function TextInput({
   onChange,
   onBlur,
   error,
+  placeholder,
   inputMode,
 }: TextInputProps) {
   const id = useId();
@@ -36,6 +39,7 @@ export function TextInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
+        placeholder={placeholder}
         inputMode={inputMode}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy({

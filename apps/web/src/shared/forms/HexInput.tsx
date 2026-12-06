@@ -11,6 +11,8 @@ type HexInputProps = {
   /** Fixed size (e.g. 32 for bytes32); omit for variable-length bytes. */
   expectedBytes?: number;
   error?: string;
+  /** Shown when the field is empty, e.g. how to fill it. */
+  placeholder?: string;
 };
 
 // A CONTROLLED input: React state owns the value. The input shows `value`, and
@@ -22,6 +24,7 @@ export function HexInput({
   onBlur,
   expectedBytes,
   error,
+  placeholder,
 }: HexInputProps) {
   // useId: a unique, stable id per component instance, so many HexInputs on a
   // page never clash (ids must be unique for htmlFor / aria-describedby).
@@ -50,6 +53,7 @@ export function HexInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
+        placeholder={placeholder}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy({
           hintId,

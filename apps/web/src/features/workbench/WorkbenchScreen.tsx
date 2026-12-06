@@ -6,18 +6,18 @@ import {
   type AdapterResult,
   type ProofVerification,
 } from "@ezkl-erc-zkml/adapters";
-import { useReducer } from "react";
-import { EXAMPLE_ARTIFACTS } from "../verify/exampleArtifacts";
 import { useProofVerification } from "../verify/useProofVerification";
 import { VerifyPanel } from "../verify/VerifyPanel";
 import { EnvelopeEditor } from "./EnvelopeEditor";
 import { ScenarioEditor } from "./ScenarioEditor";
 import { StandardColumn } from "./StandardColumn";
-import { draftReducer, initialDraft, parseDraft } from "./workbenchDraft";
+import { useWorkbench } from "./workbenchContext";
+import { parseDraft } from "./workbenchDraft";
 
 export function WorkbenchScreen() {
-  // The ONLY state on this screen: the draft. Everything below is derived.
-  const [draft, dispatch] = useReducer(draftReducer, initialDraft);
+  // The draft lives in WorkbenchProvider (shared with Home). Everything below
+  // is derived from it.
+  const { draft, dispatch } = useWorkbench();
 
   // Derived on every render (P3: all four adapters take ~1 ms, so no memo
   // until a measurement says otherwise).
@@ -29,7 +29,7 @@ export function WorkbenchScreen() {
   // Phase 6: a real verdict. The key names what a result is ABOUT: the
   // evidence, plus the claimed vkHash (the ModelMismatch check depends on it).
   // Editing other claims keeps the verdict: the proof itself did not change.
-  const verificationKey = `${proofSummary.keccak256}:${proof.instances.join(",")}:${envelope?.model.vkHash}`;
+  const verificationKey = `${proofSummary.keccak256}:${proof.instances.join(",")}:${envelope?.model.vkHash}:${Object.values(draft.artifacts).join(",")}`;
   const verification = useProofVerification(verificationKey);
   const verified: ProofVerification | undefined =
     verification.state.status === "done"
@@ -48,6 +48,20 @@ export function WorkbenchScreen() {
       : [];
 
   const evidence = {
+    source:
+      draft.source.kind === "example"
+        ? "Bundled example (tiny-linear)"
+        : `Your files: ${draft.source.names.join(", ")}`,
+    srs:
+      draft.source.kind === "example"
+        ? {
+            text: "TEST SRS made for the example (insecure). Fine for a demo, never for real proofs.",
+            warn: true,
+          }
+        : {
+            text: `SHA-256 ${draft.source.srsSha256.slice(0, 16)}…: a proof is only as trustworthy as its SRS. Check this hash against a public ceremony.`,
+            warn: true,
+          },
     backend,
     proof: { ...proofSummary, instances: proof.instances.length },
     // Decoded from the CLAIMED output field, so editing it changes this number.
@@ -101,7 +115,7 @@ export function WorkbenchScreen() {
                   verification.run({
                     proofJson: toEzklProofJson(proof),
                     vkHash: envelope.model.vkHash,
-                    artifacts: EXAMPLE_ARTIFACTS,
+                    artifacts: draft.artifacts,
                   })
                 }
                 onCancel={verification.cancel}

@@ -90,16 +90,35 @@ export type EzklClaim = {
   nonce: Hex;
 };
 
+/** EZKL files as the Home screen gets them: the model files are optional (K4). */
+export type EzklFiles = Omit<EzklArtifacts, "onnx" | "compiledCircuit"> & {
+  onnx?: Uint8Array;
+  compiledCircuit?: Uint8Array;
+};
+
+/** What a set of EZKL files yields: the evidence, and the claims derived from it. */
+export type EzklLoad = {
+  evidence: Pick<Envelope, "backend" | "proof">;
+  claims: {
+    /** Only when network.onnx was given. */
+    modelHash?: Hex;
+    /** Only when network.compiled was given. */
+    circuitHash?: Hex;
+    vkHash: Hex;
+    proofSystemId: Hex;
+    nonce: Hex;
+    inputCommitment: Hex;
+    output: Hex;
+  };
+};
+
 /**
- * Builds an envelope from EZKL artifacts with the kit's rules (D1-D4).
- * Throws with a readable message if the artifacts don't fit those rules.
+ * Reads EZKL files with the kit's rules (D1-D4). Throws with a readable
+ * message if they don't fit those rules (e.g. the input is not hashed).
  */
-export function buildEzklEnvelope(
-  artifacts: EzklArtifacts,
-  claim: EzklClaim,
-): Envelope {
-  const settings = ezklSettingsFile.parse(artifacts.settings);
-  const proof = ezklProofFile.parse(artifacts.proof);
+export function loadEzklArtifacts(files: EzklFiles, nonce: Hex): EzklLoad {
+  const settings = ezklSettingsFile.parse(files.settings);
+  const proof = ezklProofFile.parse(files.proof);
 
   // Instance layout with hashed input: [input hash, ...outputs].
   const instances = proof.instances[0]!.map(feltFromLittleEndianHex);
@@ -114,32 +133,55 @@ export function buildEzklEnvelope(
   const inputHash = toHex(instances[0]!, { size: 32 });
   const outputs = instances.slice(1);
 
-  return envelopeSchema.parse({
-    backend: {
-      id: "ezkl",
-      version: proof.version,
-      outputScale: settings.model_output_scales[0],
+  return {
+    evidence: {
+      backend: envelopeSchema.shape.backend.parse({
+        id: "ezkl",
+        version: proof.version,
+        outputScale: settings.model_output_scales[0],
+      }),
+      proof: envelopeSchema.shape.proof.parse({
+        bytes: proof.hex_proof,
+        instances: instances.map((felt) => felt.toString()),
+      }),
     },
+    claims: {
+      modelHash:
+        files.onnx && commitArtifact(COMMITMENT_DOMAINS.model, files.onnx),
+      circuitHash:
+        files.compiledCircuit &&
+        commitArtifact(COMMITMENT_DOMAINS.circuit, files.compiledCircuit),
+      vkHash: commitArtifact(COMMITMENT_DOMAINS.vk, files.vk),
+      proofSystemId: proofSystemIdFromName(EZKL_PROOF_SYSTEM_NAME),
+      nonce,
+      inputCommitment: inputCommitmentOf(inputHash, nonce),
+      output: encodeOutput(outputs),
+    },
+  };
+}
+
+/** A complete envelope from a complete set of artifacts (all files required). */
+export function buildEzklEnvelope(
+  artifacts: EzklArtifacts,
+  claim: EzklClaim,
+): Envelope {
+  const { evidence, claims } = loadEzklArtifacts(artifacts, claim.nonce);
+  return envelopeSchema.parse({
+    backend: evidence.backend,
     model: {
       modelId: claim.modelId,
-      modelHash: commitArtifact(COMMITMENT_DOMAINS.model, artifacts.onnx),
-      circuitHash: commitArtifact(
-        COMMITMENT_DOMAINS.circuit,
-        artifacts.compiledCircuit,
-      ),
-      vkHash: commitArtifact(COMMITMENT_DOMAINS.vk, artifacts.vk),
-      proofSystemId: proofSystemIdFromName(EZKL_PROOF_SYSTEM_NAME),
+      modelHash: claims.modelHash,
+      circuitHash: claims.circuitHash,
+      vkHash: claims.vkHash,
+      proofSystemId: claims.proofSystemId,
       uri: claim.uri,
     },
     inference: {
-      nonce: claim.nonce,
-      inputCommitment: inputCommitmentOf(inputHash, claim.nonce),
-      output: encodeOutput(outputs),
+      nonce: claims.nonce,
+      inputCommitment: claims.inputCommitment,
+      output: claims.output,
     },
-    proof: {
-      bytes: proof.hex_proof,
-      instances: instances.map((felt) => felt.toString()),
-    },
+    proof: evidence.proof,
   });
 }
 

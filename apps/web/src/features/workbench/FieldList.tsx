@@ -39,6 +39,7 @@ export function FieldList({
           onBlur: () => dispatch({ type: "fieldLeft", field: field.id }),
           // Errors appear once a field has been left, not while first typing.
           error: draft.touched[field.id] ? errors[field.id] : undefined,
+          placeholder: draft.hints[field.id],
         };
         switch (field.kind) {
           case "text":
