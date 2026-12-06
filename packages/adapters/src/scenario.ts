@@ -28,6 +28,10 @@ export const scenarioSchema = z.object({
     erc8274AgentVerifier: address,
     /** ERC-8004 Validation Registry. */
     erc8004ValidationRegistry: address,
+    /** ERC-8183 Agentic Commerce (job escrow) contract. */
+    erc8183Commerce: address,
+    /** ERC-8183 evaluator: a contract that verifies via ERC-8274 (IAgentVerifiable). */
+    erc8183Evaluator: address,
   }),
   /** ERC-8004 validator: the address that answers with validationResponse. */
   validator: address,
@@ -53,6 +57,8 @@ export const defaultScenario: Scenario = {
     erc8274ProofVerifier: "0x8274000000000000000000000000000000000001",
     erc8274AgentVerifier: "0x8274000000000000000000000000000000000002",
     erc8004ValidationRegistry: "0x8004000000000000000000000000000000000001",
+    erc8183Commerce: "0x8183000000000000000000000000000000000001",
+    erc8183Evaluator: "0x8183000000000000000000000000000000000002",
   },
   validator: "0x8004000000000000000000000000000000000002",
   requestURI: "ipfs://example-validation-request",
