@@ -7,8 +7,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.scripts.json",
-    "make-fixture": "node scripts/make-fixture.ts"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "make-fixture": "node scripts/make-fixture.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "viem": "^2.58.10",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "5.1.2"
   }
 }

@@ -1,0 +1,8 @@
+{
+  // Scripts and tests run in Node only, so they get Node's types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["scripts", "test"]
+}

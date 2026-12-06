@@ -33,3 +33,14 @@ export {
   normalizeHex,
 } from "./hex.ts";
 export { ezklV22TinyLinear } from "./fixtures/ezklV22TinyLinear.ts";
+export { erc7992Adapter, ERC7992_QUOTES } from "./adapters/erc7992.ts";
+export type {
+  Adapter,
+  AdapterCall,
+  AdapterCheck,
+  AdapterRecord,
+  AdapterResult,
+  CheckStatus,
+} from "./adapters/types.ts";
+export { defaultScenario, scenarioSchema, type Scenario } from "./scenario.ts";
+export { SPEC_PINS, type SpecPin, type StandardId } from "./specs.ts";
