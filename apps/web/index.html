@@ -4,7 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Lets the browser paint its default background in the right theme
+         before any CSS has loaded. -->
+    <meta name="color-scheme" content="light dark" />
     <title>web</title>
+    <!-- Runs before the first paint, so a saved theme is applied immediately.
+         Without it, React would apply the theme only after it boots, and the
+         page would flash in the wrong theme first. Keep it tiny and inline:
+         an external file would have to be downloaded first. -->
+    <script>
+      try {
+        const theme = localStorage.getItem("theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // Storage can be blocked (privacy settings): fall back to "system".
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
