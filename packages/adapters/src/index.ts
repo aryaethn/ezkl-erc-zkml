@@ -34,6 +34,14 @@ export {
 } from "./hex.ts";
 export { ezklV22TinyLinear } from "./fixtures/ezklV22TinyLinear.ts";
 export { erc7992Adapter, ERC7992_QUOTES } from "./adapters/erc7992.ts";
+export { canonicalJson, type CanonicalValue } from "./canonicalJson.ts";
+export {
+  ERC8004_QUOTES,
+  ERC8004_REQUEST_SCHEMA,
+  ERC8004_RESPONSE_SCHEMA,
+  erc8004Adapter,
+  erc8004Values,
+} from "./adapters/erc8004.ts";
 export {
   ERC8274_PROOF_SYSTEM,
   ERC8274_QUOTES,

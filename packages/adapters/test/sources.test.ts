@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEzklEnvelope,
   ERC7992_QUOTES,
+  ERC8004_QUOTES,
   ERC8274_QUOTES,
   ezklV22TinyLinear,
 } from "../src/index.ts";
@@ -16,6 +17,9 @@ describe("spec quotes match the pinned snapshots", () => {
   });
   it.each(Object.entries(ERC8274_QUOTES))("ERC-8274 %s", (_name, quote) => {
     expect(text("specs/erc-8274.md")).toContain(quote);
+  });
+  it.each(Object.entries(ERC8004_QUOTES))("ERC-8004 %s", (_name, quote) => {
+    expect(text("specs/erc-8004.md")).toContain(quote);
   });
 });
 

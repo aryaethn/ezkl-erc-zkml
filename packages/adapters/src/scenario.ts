@@ -26,7 +26,14 @@ export const scenarioSchema = z.object({
     erc8274ProofVerifier: address,
     /** ERC-8274 IAgentVerifier; its address is the digest's instanceId. */
     erc8274AgentVerifier: address,
+    /** ERC-8004 Validation Registry. */
+    erc8004ValidationRegistry: address,
   }),
+  /** ERC-8004 validator: the address that answers with validationResponse. */
+  validator: address,
+  /** Where the request / response documents are published (H1, H4). */
+  requestURI: z.string().min(1, "Required"),
+  responseURI: z.string().min(1, "Required"),
   /** The agent's ERC-8004 id (uint256). ERC-8274 uses bytes32(agentId) (G4). */
   agentId: uint256Decimal,
   /** The ERC-8183 job id (uint256). ERC-8274 uses taskId = bytes32(jobId) (G4). */
@@ -45,7 +52,11 @@ export const defaultScenario: Scenario = {
     erc7992Verifier: "0x7992000000000000000000000000000000000002",
     erc8274ProofVerifier: "0x8274000000000000000000000000000000000001",
     erc8274AgentVerifier: "0x8274000000000000000000000000000000000002",
+    erc8004ValidationRegistry: "0x8004000000000000000000000000000000000001",
   },
+  validator: "0x8004000000000000000000000000000000000002",
+  requestURI: "ipfs://example-validation-request",
+  responseURI: "ipfs://example-validation-response",
   agentId: "1",
   jobId: "7",
   blockTimestamp: "1796515200", // 2026-12-06T00:00:00Z
