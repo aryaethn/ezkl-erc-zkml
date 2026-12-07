@@ -26,7 +26,12 @@ describe.each(pack.cases.map((c) => [c.id, c] as const))(
         verification: c.verification ?? { proofValid: false, vkMatches: true },
         halo2Bytecode,
       });
-      for (const standard of ["erc7992", "erc8274"] as const) {
+      for (const standard of [
+        "erc7992",
+        "erc8274",
+        "erc8004",
+        "erc8183",
+      ] as const) {
         const s = run[standard];
         expect(s.status, standard).toBe("ran");
         if (s.status !== "ran") continue;
@@ -77,6 +82,45 @@ describe("dry run details", () => {
     expect(s.calls[1]!.matches).toBe(false);
     expect(s.calls[1]!.difference).toMatch(/succeeded, predicted a revert/);
     expect(allMatch(run)).toBe(false);
+  });
+
+  it("ERC-8183's full settlement records the adapter's digest as the reason", async () => {
+    const run = await dryRun({
+      envelope: valid.envelope,
+      scenario: valid.scenario,
+      verification: { proofValid: true, vkMatches: true },
+      halo2Bytecode,
+    });
+    const s = run.erc8183;
+    if (s.status !== "ran") throw new Error("not run");
+    const settle = s.calls.find((c) => c.signature.startsWith("settle"))!;
+    const digest = valid.expected.erc8274.records.find(
+      (r) => r.name === "verificationDigest",
+    )!.value;
+    expect(
+      settle.execution.kind === "success" && settle.execution.returns?.reason,
+    ).toBe(digest);
+    expect(s.calls.map((c) => c.matches)).not.toContain(false);
+  });
+
+  it("an invalid proof: settle refuses the presentation with the invalid digest", async () => {
+    const tampered = pack.cases.find((c) => c.id === "tampered-output")!;
+    const run = await dryRun({
+      envelope: tampered.envelope,
+      scenario: tampered.scenario,
+      verification: tampered.verification!,
+      halo2Bytecode,
+    });
+    const s = run.erc8183;
+    if (s.status !== "ran") throw new Error("not run");
+    const settle = s.calls.find((c) => c.signature.startsWith("settle"))!;
+    expect(settle.execution.kind).toBe("revert");
+    expect(settle.matches).toBe(true);
+    // No complete call for a refused presentation: only submit, then settle.
+    expect(s.calls.map((c) => c.signature)).toEqual([
+      "submit(uint256,bytes32,bytes)",
+      "settle(uint256,bytes32,bytes32,bytes32,bytes)",
+    ]);
   });
 
   it("non-default mapping choices are not simulated for ERC-8274 (F6)", async () => {

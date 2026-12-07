@@ -20,7 +20,10 @@ export type VerificationState =
 export function useProofVerification(key: string) {
   const [state, setState] = useState<VerificationState>({ status: "idle" });
 
-  async function run(request: VerifyRequest) {
+  /** Verifies, shows the result, and also returns it (the dry run needs it). */
+  async function run(
+    request: VerifyRequest,
+  ): Promise<VerifyResult | undefined> {
     setState({ status: "running", key });
     try {
       const result = await verifier.verify(request);
@@ -31,6 +34,7 @@ export function useProofVerification(key: string) {
           ? { status: "done", key, result }
           : current,
       );
+      return result;
     } catch (error) {
       if (error instanceof VerificationCancelled) setState({ status: "idle" });
       else

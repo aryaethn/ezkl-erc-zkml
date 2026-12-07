@@ -1,6 +1,12 @@
 // The app depends on the adapters package, not on viem: with pnpm, a package
 // only sees the dependencies it declares, so the type comes from there.
-import type { Envelope } from "@ezkl-erc-zkml/adapters";
+import type {
+  Envelope,
+  MappingChoices,
+  ProofVerification,
+  Scenario,
+} from "@ezkl-erc-zkml/adapters";
+import type { DryRun } from "@ezkl-erc-zkml/adapters/dry-run";
 
 // The message contract between the page (main thread) and the verifier worker
 // (decision W1). Both sides import these types; at runtime the messages are
@@ -36,6 +42,17 @@ export type ToWorker =
       proof: Envelope["proof"];
       /** URL of the compiled verifier: hex, or Foundry / solc JSON. */
       verifierUrl: string;
+    }
+  | {
+      /** Every standard's calls against reference contracts (step F, F5). */
+      type: "dry-run";
+      id: number;
+      envelope: Envelope;
+      scenario: Scenario;
+      choices: MappingChoices;
+      /** The real verification result the predictions are made with. */
+      verification: ProofVerification;
+      verifierUrl: string;
     };
 
 export type FromWorker =
@@ -61,6 +78,12 @@ export type FromWorker =
       /** Runtime size of the deployed verifier, vs the 24,576-byte limit. */
       codeSize: number;
       timings: { verifyMs: number };
+    }
+  | {
+      type: "dry-run-result";
+      id: number;
+      run: DryRun;
+      timings: { ms: number };
     }
   | {
       /** Could not CHECK (e.g. undecodable input): not the same as "rejected". */

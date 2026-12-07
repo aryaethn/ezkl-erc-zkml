@@ -27,13 +27,14 @@ Always pass `--json` when you read the output yourself. Run commands from the re
 
 ## Commands
 
-| Command                   | Input                             | Output                                                                                                                                           |
-| ------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `envelope <dir>`          | EZKL files                        | The proof envelope: model commitment, inference claim, evidence                                                                                  |
-| `verify <dir> [--evm]`    | EZKL files, including `kzg.srs`   | EZKL verification plus the ERC-7992 checks; with `--evm`, also EZKL's Solidity verifier in an in-memory EVM (gas used, contract size, agreement) |
-| `calldata <dir>`          | EZKL files, optional `--scenario` | Every standard's calls (address, signature, arguments, calldata) and outcome                                                                     |
-| `vectors <dir> [-o file]` | EZKL files                        | A conformance pack: 8 valid and invalid cases with expected outputs                                                                              |
-| `check <pack.json>`       | A vector pack                     | Which cases still match the kit, and the exact differing values                                                                                  |
+| Command                   | Input                                              | Output                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `envelope <dir>`          | EZKL files                                         | The proof envelope: model commitment, inference claim, evidence                                                                                           |
+| `verify <dir> [--evm]`    | EZKL files, including `kzg.srs`                    | EZKL verification plus the ERC-7992 checks; with `--evm`, also EZKL's Solidity verifier in an in-memory EVM (gas used, contract size, agreement)          |
+| `calldata <dir>`          | EZKL files, optional `--scenario`                  | Every standard's calls (address, signature, arguments, calldata) and outcome                                                                              |
+| `vectors <dir> [-o file]` | EZKL files                                         | A conformance pack: 8 valid and invalid cases with expected outputs                                                                                       |
+| `check <pack.json>`       | A vector pack                                      | Which cases still match the kit, and the exact differing values                                                                                           |
+| `simulate <dir>`          | EZKL files, including `kzg.srs` and `verifier.bin` | Every standard's calls executed against the kit's reference contracts in an in-memory EVM: each call's result, gas, and whether it matched the prediction |
 
 **Exit codes:** `0` success, `1` the check failed (invalid proof, failed binding, pack differs), `2` wrong usage or unusable input. A `1` is a finding to report; a `2` means fix the command or the files.
 
@@ -69,6 +70,10 @@ Same steps, then use `standards.erc8183`: the provider calls `submit` with `deli
 ### Check an implementation against the vectors
 
 Build the reference pack once, or use `vectors/tiny-linear.vectors.json`. Then `pnpm ezkl-erc-zkml check <their-pack.json>` exits `0` if every case matches and `1` otherwise, printing each differing value with the changed bytes in `[brackets]`. A note about a different spec pin means the difference may come from a newer or older draft.
+
+### Check that the calls actually execute
+
+`pnpm ezkl-erc-zkml simulate <dir> --json` runs every call `calldata` builds against reference contracts (from the specs' own reference code where it exists) on a fresh in-memory chain with the scenario's chain id and timestamp. Exit `0` means every call did exactly what was predicted, including the revert data of invalid proofs. A standard reports `not-simulated` with a reason when the chain is not `eip155:<id>`, the ERC-8183 `jobId` is above 64, or a mapping choice is not the default (the reference contracts implement the defaults). The reference contracts are not audited.
 
 ### Explain a failure
 

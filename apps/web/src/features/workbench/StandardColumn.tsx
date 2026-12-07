@@ -1,10 +1,12 @@
 import type { AdapterResult } from "@ezkl-erc-zkml/adapters";
+import type { StandardRun } from "@ezkl-erc-zkml/adapters/dry-run";
 import { ExternalLink } from "lucide-react";
 import { HexValue } from "../../shared/HexValue";
 import { SpecText } from "../../shared/SpecText";
 import { HIGHLIGHT_CLASS } from "../issues/highlights";
 import { Card } from "../../shared/ui/Card";
 import { StatusBadge } from "../../shared/ui/StatusBadge";
+import { DryRunLine } from "./DryRunLine";
 
 const SECTION_HEADING =
   "text-xs font-semibold tracking-wide text-fg-muted uppercase";
@@ -14,16 +16,25 @@ const SECTION_HEADING =
 export function StandardColumn({
   result,
   highlighted,
+  dryRun,
 }: {
   result: AdapterResult;
   /** Argument and record names to outline (the selected mapping issue). */
   highlighted: ReadonlySet<string>;
+  /** This standard's dry run (step F), once run for the current inputs. */
+  dryRun?: StandardRun;
 }) {
   const mark = (name: string) =>
     highlighted.has(name) ? HIGHLIGHT_CLASS : undefined;
   const { pin, calls, records, checks } = result;
   const failing = checks.filter((check) => check.status === "fail").length;
   const headingId = `${pin.standard}-heading`;
+  // The adapter's own calls come first, in order; extras (read-backs, the
+  // settlement path) after them.
+  const ran = dryRun?.status === "ran" ? dryRun.calls : [];
+  const callRuns = ran.filter((run) => !run.extra);
+  const extras = ran.filter((run) => run.extra);
+  const differing = ran.filter((run) => !run.matches).length;
 
   return (
     <Card
@@ -50,12 +61,30 @@ export function StandardColumn({
             {failing ? `${failing} failing` : "all checks pass"}
           </StatusBadge>
         </p>
+        {dryRun && (
+          <p className="flex justify-end text-xs">
+            {dryRun.status === "ran" ? (
+              <StatusBadge status={differing ? "fail" : "pass"}>
+                {differing
+                  ? `dry run: ${differing} of ${ran.length} differ`
+                  : `dry run: all ${ran.length} as predicted`}
+              </StatusBadge>
+            ) : (
+              <StatusBadge status="info">dry run: not simulated</StatusBadge>
+            )}
+          </p>
+        )}
       </header>
 
       <section className="space-y-2">
         <h4 className={SECTION_HEADING}>Calls</h4>
         {calls.length === 0 && <p className="text-sm">No call.</p>}
-        {calls.map((call) => {
+        {dryRun?.status === "not-simulated" && (
+          <p className="text-xs text-fg-muted">
+            Not simulated: {dryRun.reason}.
+          </p>
+        )}
+        {calls.map((call, index) => {
           // A selected mapping issue may outline an argument in here: then
           // the call opens, so the outline can be seen (decision B5).
           const showsHighlight = call.args.some((arg) =>
@@ -100,9 +129,26 @@ export function StandardColumn({
                   ))}
                 </dl>
               </details>
+              {callRuns[index] && <DryRunLine run={callRuns[index]} />}
             </div>
           );
         })}
+        {extras.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-dashed border-line p-2">
+            <p className="text-xs font-semibold text-fg-muted">
+              Also executed in the dry run
+            </p>
+            {extras.map((run) => (
+              <div key={run.signature + run.contract} className="space-y-1">
+                <p className="text-xs wrap-anywhere text-fg-muted">
+                  {run.contract}
+                </p>
+                <p className="font-mono text-xs break-all">{run.signature}</p>
+                <DryRunLine run={run} />
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="space-y-2">

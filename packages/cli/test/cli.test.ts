@@ -262,3 +262,41 @@ describe("verify --evm (step E)", () => {
     expect(err).toContain("--verifier");
   });
 });
+
+describe("simulate (step F)", () => {
+  it("every standard's calls run as predicted on the example (exit 0)", async () => {
+    const { code, out } = await cli(
+      "simulate",
+      example,
+      ...exampleClaims,
+      "--json",
+    );
+    expect(code).toBe(EXIT.ok);
+    const r = JSON.parse(out);
+    expect(r.allMatch).toBe(true);
+    for (const standard of ["erc7992", "erc8274", "erc8004", "erc8183"])
+      expect(r.standards[standard].status).toBe("ran");
+  });
+
+  it("a tampered proof: the predicted reverts really happen (still exit 0)", async () => {
+    const dir = exampleCopy((d) => {
+      const proof = JSON.parse(readFileSync(join(d, "proof.json"), "utf8"));
+      proof.hex_proof =
+        proof.hex_proof.slice(0, -1) +
+        (proof.hex_proof.at(-1) === "0" ? "1" : "0");
+      writeFileSync(join(d, "proof.json"), JSON.stringify(proof));
+    });
+    const { code, out } = await cli("simulate", dir, "--json");
+    expect(code).toBe(EXIT.ok);
+    const verify = JSON.parse(out).standards.erc7992.calls[1];
+    expect(verify.execution.kind).toBe("revert");
+    expect(verify.matches).toBe(true);
+  });
+
+  it("without a verifier file it says how to give one (exit 2)", async () => {
+    const dir = exampleCopy((d) => rmSync(join(d, "verifier.bin")));
+    const { code, err } = await cli("simulate", dir);
+    expect(code).toBe(EXIT.usage);
+    expect(err).toContain("--verifier");
+  });
+});

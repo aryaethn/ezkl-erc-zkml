@@ -2,6 +2,7 @@ import type { FromWorker, ToWorker } from "./protocol";
 
 export type VerifyResult = Extract<FromWorker, { type: "result" }>;
 export type EvmVerifyResult = Extract<FromWorker, { type: "evm-result" }>;
+export type DryRunResult = Extract<FromWorker, { type: "dry-run-result" }>;
 /** What the caller gives: the message without the two fields the client adds. */
 type RequestOf<T extends ToWorker["type"]> = Omit<
   Extract<ToWorker, { type: T }>,
@@ -9,6 +10,7 @@ type RequestOf<T extends ToWorker["type"]> = Omit<
 >;
 export type VerifyRequest = RequestOf<"verify">;
 export type EvmVerifyRequest = RequestOf<"evm-verify">;
+export type DryRunRequest = RequestOf<"dry-run">;
 type Reply = Exclude<FromWorker, { type: "error" }>;
 
 /** Omit for each member of a union separately (plain Omit merges them). */
@@ -72,6 +74,11 @@ class VerifierClient {
       type: "evm-verify",
       ...request,
     }) as Promise<EvmVerifyResult>;
+  }
+
+  /** The four standards' calls against reference contracts (step F). */
+  dryRun(request: DryRunRequest): Promise<DryRunResult> {
+    return this.send({ type: "dry-run", ...request }) as Promise<DryRunResult>;
   }
 
   /** Posts a message with a fresh id; the reply with that id settles it. */

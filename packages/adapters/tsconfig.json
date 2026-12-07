@@ -10,6 +10,10 @@
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
+    // Node runs this source directly (the CLI) by stripping types, so only
+    // syntax that can simply be erased is allowed (no enums, no parameter
+    // properties). Found by the web app's typecheck, 2026-12-07.
+    "erasableSyntaxOnly": true,
     "noEmit": true,
     "skipLibCheck": true,
 

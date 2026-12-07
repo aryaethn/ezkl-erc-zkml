@@ -32,6 +32,11 @@ export const CONTRACT_FILES: Record<string, string> = {
   ZKMLVerifier: "erc7992/ZKMLVerifier.sol",
   EzklProofVerifier: "erc8274/EzklProofVerifier.sol",
   AgentVerifier: "erc8274/AgentVerifier.sol",
+  ProofEvaluator: "erc8274/ProofEvaluator.sol",
+  IdentityRegistry: "erc8004/IdentityRegistry.sol",
+  ValidationRegistry: "erc8004/ValidationRegistry.sol",
+  AgenticCommerce: "erc8183/AgenticCommerce.sol",
+  TestToken: "test/TestToken.sol",
 };
 
 function allSources(dir: string): string[] {

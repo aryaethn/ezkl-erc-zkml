@@ -31,6 +31,7 @@ import {
   resolveEzklPaths,
   type EzklRole,
 } from "@ezkl-erc-zkml/adapters/node";
+import { allMatch, dryRun } from "@ezkl-erc-zkml/adapters/dry-run";
 import {
   EVM_HARDFORK,
   evmVerify,
@@ -68,6 +69,8 @@ Commands:
   calldata <dir>     Every standard's calls, calldata and expected outcome
   vectors <dir>      Build a conformance vector pack (8 cases, real verification)
   check <pack.json>  Re-run a vector pack against the current adapters
+  simulate <dir>     Dry-run every standard's calls against the kit's reference
+                     contracts in an in-memory EVM (needs verifier.bin)
 
 Options:
   --json                  Machine-readable output (for scripts and agents)
@@ -156,6 +159,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
         return await vectorsCommand(path(target), values, io, path);
       case "check":
         return checkCommand(path(target), values, io);
+      case "simulate":
+        return await simulateCommand(path(target), values, io, path);
       default:
         throw new UsageError(`Unknown command "${command}". Run with --help.`);
     }
@@ -581,5 +586,76 @@ function checkCommand(file: string, values: Args, io: Io) {
       }
     }
   }
+  return ok ? EXIT.ok : EXIT.failed;
+}
+
+/** Step F: every standard's calls against the kit's reference contracts. */
+async function simulateCommand(
+  dir: string,
+  values: Args,
+  io: Io,
+  path: Resolve,
+) {
+  const { envelope, randomNonceUsed } = loadEnvelope(dir, values, path);
+  const verification = await verifyEnvelope(envelope, dir, values, path);
+  if (!verification)
+    throw new UsageError(
+      "EZKL could not check this proof, so there is nothing to predict with.",
+    );
+  const file = paths(dir, values, path).verifier;
+  let halo2Bytecode;
+  try {
+    halo2Bytecode = parseVerifierBytecode(readFileSync(file, "utf8"));
+  } catch {
+    throw new UsageError(
+      `simulate needs the compiled Solidity verifier (${EZKL_FILE_NAMES.verifier}). Pass --verifier <path>.`,
+    );
+  }
+  const run = await dryRun({
+    envelope,
+    scenario: loadScenario(values, path),
+    choices: loadChoices(values),
+    verification: {
+      proofValid: verification.proofValid,
+      vkMatches: verification.vkMatches,
+    },
+    halo2Bytecode,
+  });
+  const ok = allMatch(run);
+
+  if (values.json) {
+    // bigint (gas) is not JSON: written as a decimal string.
+    io.out(
+      JSON.stringify(
+        { allMatch: ok, standards: run },
+        (_key, value) => (typeof value === "bigint" ? value.toString() : value),
+        2,
+      ) + "\n",
+    );
+    return ok ? EXIT.ok : EXIT.failed;
+  }
+  for (const [standard, s] of Object.entries(run)) {
+    io.out(`\n${standard}\n`);
+    if (s.status === "not-simulated") {
+      io.out(`  not simulated: ${s.reason}\n`);
+      continue;
+    }
+    for (const call of s.calls) {
+      const what =
+        call.execution.kind === "success"
+          ? "succeeded"
+          : `reverted ${call.execution.data}`;
+      io.out(
+        `  ${call.matches ? "PASS" : "FAIL"}  ${call.extra ? "(extra) " : ""}${call.signature}: ${what}, ${call.execution.gasUsed.toLocaleString("en-US")} gas\n`,
+      );
+      if (call.difference) io.out(`        ${call.difference}\n`);
+    }
+  }
+  io.out(
+    ok
+      ? "\nEvery executed call behaved as the adapters predicted.\n"
+      : "\nSome executed calls differ from the predictions.\n",
+  );
+  io.out(nonceNote(randomNonceUsed));
   return ok ? EXIT.ok : EXIT.failed;
 }

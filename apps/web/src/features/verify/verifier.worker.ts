@@ -2,6 +2,7 @@
 // page (the spike froze it for up to 380 ms). No DOM here, no React.
 
 import { vkMatchesHash } from "@ezkl-erc-zkml/adapters";
+import { dryRun } from "@ezkl-erc-zkml/adapters/dry-run";
 import { evmVerify, parseVerifierBytecode } from "@ezkl-erc-zkml/adapters/evm";
 import init, { verify } from "@ezkljs/engine/web/ezkl.js";
 import type { FromWorker, ToWorker } from "./protocol";
@@ -106,12 +107,35 @@ async function verifyWithEvm(
   };
 }
 
+// Step F: the four standards' calls against the kit's reference contracts.
+async function runDryRun(request: Request<"dry-run">): Promise<FromWorker> {
+  const halo2Bytecode = parseVerifierBytecode(
+    await fetchText(request.verifierUrl),
+  );
+  const t0 = performance.now();
+  const run = await dryRun({
+    envelope: request.envelope,
+    scenario: request.scenario,
+    choices: request.choices,
+    verification: request.verification,
+    halo2Bytecode,
+  });
+  return {
+    type: "dry-run-result",
+    id: request.id,
+    run,
+    timings: { ms: performance.now() - t0 },
+  };
+}
+
 worker.onmessage = async ({ data: request }) => {
   try {
     worker.postMessage(
-      request.type === "evm-verify"
-        ? await verifyWithEvm(request)
-        : await verifyWithWasm(request),
+      request.type === "dry-run"
+        ? await runDryRun(request)
+        : request.type === "evm-verify"
+          ? await verifyWithEvm(request)
+          : await verifyWithWasm(request),
     );
   } catch (error) {
     worker.postMessage({

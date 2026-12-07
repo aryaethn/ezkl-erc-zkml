@@ -18,6 +18,7 @@
   | [ERC-8004](specs/erc-8004.md) | Agent validation registry                      | `validationRequest`, `validationResponse` |
   | [ERC-8183](specs/erc-8183.md) | Job escrow with an evaluator                   | `submit`, `complete`                      |
 
+- **Executes every call it builds** (the Workbench's Dry-run button, or `simulate`): against reference contracts for all four standards in an in-memory EVM, and checks each prediction, down to the revert data and the ERC-8274 digest. The reference contracts start from the specs' own reference code ([`packages/adapters/contracts`](packages/adapters/contracts)); they are not audited.
 - **Shows the mapping issues:** 10 places where moving one proof between the drafts needs a choice, each with quotes from both specs. Three can be switched live, and every hash and calldata follows.
 - **Exports conformance vectors:** a pack of 8 valid and invalid cases with expected outputs ([`vectors/tiny-linear.vectors.json`](vectors/tiny-linear.vectors.json)), and checks any pack against the kit, down to the differing byte.
 
@@ -33,6 +34,7 @@ pnpm ezkl-erc-zkml verify examples/tiny-linear/artifacts --evm
 pnpm ezkl-erc-zkml calldata examples/tiny-linear/artifacts --json
 pnpm ezkl-erc-zkml vectors <ezkl-output-dir> -o my.vectors.json
 pnpm ezkl-erc-zkml check vectors/tiny-linear.vectors.json
+pnpm ezkl-erc-zkml simulate examples/tiny-linear/artifacts
 ```
 
 Exit codes: `0` success, `1` the check failed, `2` wrong usage or unusable input. `pnpm ezkl-erc-zkml --help` lists every option.
@@ -69,5 +71,3 @@ Every push to `main` runs these checks in GitHub Actions and deploys the site wh
 ## Status
 
 All four standards are drafts, so the mappings are proposals to confirm with their authors, not settled facts. Each one cites the spec text it comes from.
-
-Next: running the four standards' own calls against reference contracts in the same in-browser EVM.

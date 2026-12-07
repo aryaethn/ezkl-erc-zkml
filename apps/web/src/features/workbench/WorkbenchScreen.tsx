@@ -17,7 +17,8 @@ import { ScenarioEditor } from "./ScenarioEditor";
 import { StandardColumn } from "./StandardColumn";
 import { useWorkbench } from "./workbenchContext";
 import { parseDraft } from "./workbenchDraft";
-import { RotateCcw } from "lucide-react";
+import { useDryRun } from "./useDryRun";
+import { Play, RotateCcw } from "lucide-react";
 import { Button } from "../../shared/ui/Button";
 import { StatusBadge } from "../../shared/ui/StatusBadge";
 
@@ -54,6 +55,59 @@ export function WorkbenchScreen() {
           reason: verification.state.result.reason,
         }
       : undefined;
+
+  // Step F: the dry run. Its key names ALL its inputs (every field, the
+  // choices, the files), so any edit hides an old result instead of letting
+  // it describe calldata that has since changed.
+  const dryRunKey = `${verificationKey}|${JSON.stringify(draft.values)}|${JSON.stringify(draft.choices)}`;
+  const dryRun = useDryRun(dryRunKey);
+  const verifierUrl = draft.artifacts.verifier;
+
+  async function startDryRun() {
+    if (!envelope || !scenario || !verifierUrl) return;
+    // The chain checks the real proof, so the predictions need the real
+    // verification result: verify first if that hasn't happened yet.
+    let result = verified;
+    if (!result) {
+      const fresh = await verification.run({
+        proofJson: toEzklProofJson(proof),
+        vkHash: envelope.model.vkHash,
+        artifacts: draft.artifacts,
+      });
+      if (!fresh) return;
+      result = fresh;
+    }
+    await dryRun.run({
+      envelope,
+      scenario,
+      choices: draft.choices,
+      verification: {
+        proofValid: result.proofValid,
+        vkMatches: result.vkMatches,
+      },
+      verifierUrl,
+    });
+  }
+
+  const dryRunCalls =
+    dryRun.state.status === "done"
+      ? Object.values(dryRun.state.run).flatMap((s) =>
+          s.status === "ran" ? s.calls : [],
+        )
+      : [];
+  const dryRunDiffer = dryRunCalls.filter((call) => !call.matches).length;
+  const dryRunStatus =
+    dryRun.state.status === "running" || verification.state.status === "running"
+      ? "Dry-running the four standards' calls in an in-memory EVM…"
+      : dryRun.state.status === "done"
+        ? dryRunDiffer
+          ? `${dryRunDiffer} of ${dryRunCalls.length} executed calls differ from the predictions.`
+          : `All ${dryRunCalls.length} executed calls behaved as predicted (${Math.round(dryRun.state.ms)} ms).`
+        : dryRun.state.status === "error"
+          ? `Dry run failed: ${dryRun.state.message}`
+          : !verifierUrl
+            ? "The dry run needs the compiled verifier (verifier.bin): add it on Home."
+            : "";
 
   const results: AdapterResult[] =
     envelope && scenario
@@ -150,9 +204,31 @@ export function WorkbenchScreen() {
           aria-labelledby="standards-heading"
           className="@container min-w-0 space-y-3"
         >
-          <h2 id="standards-heading" className="text-lg font-semibold">
-            Standards
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="standards-heading" className="text-lg font-semibold">
+              Standards
+            </h2>
+            <Button
+              size="sm"
+              onClick={startDryRun}
+              disabled={
+                !envelope ||
+                !scenario ||
+                !verifierUrl ||
+                dryRun.state.status === "running"
+              }
+            >
+              <Play aria-hidden size={13} />
+              Dry-run in EVM
+            </Button>
+          </div>
+          {/* A live region: the summary is announced when the run ends. */}
+          <p
+            role="status"
+            className={`text-xs ${dryRunDiffer ? "text-fail" : "text-fg-muted"}`}
+          >
+            {dryRunStatus}
+          </p>
           {results.length === 0 ? (
             <p className="text-sm text-fail">
               Fix the invalid fields to see the four standards.
@@ -168,6 +244,11 @@ export function WorkbenchScreen() {
                   key={result.pin.standard}
                   result={result}
                   highlighted={highlights.byStandard[result.pin.standard]}
+                  dryRun={
+                    dryRun.state.status === "done"
+                      ? dryRun.state.run[result.pin.standard]
+                      : undefined
+                  }
                 />
               ))}
             </div>
