@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { Button } from "./ui/Button";
 
 type CopyButtonProps = {
   value: string;
@@ -29,14 +31,19 @@ export function CopyButton({ value, label }: CopyButtonProps) {
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="quiet"
+        size="sm"
         onClick={copy}
         aria-label={`Copy ${label}`}
-        className="shrink-0 rounded border border-line px-1.5 text-xs text-fg-muted hover:text-fg"
       >
+        {copied ? (
+          <Check aria-hidden size={12} />
+        ) : (
+          <Copy aria-hidden size={12} />
+        )}
         {copied ? "Copied" : "Copy"}
-      </button>
+      </Button>
       {/* A changed button label is not announced; a live region is. */}
       <span aria-live="polite" className="sr-only">
         {copied ? `${label} copied` : ""}

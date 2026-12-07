@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { buttonClass } from "../../shared/ui/buttonStyles";
 
 type DropZoneProps = { onFiles: (files: File[]) => void };
 
@@ -29,7 +30,9 @@ export function DropZone({ onFiles }: DropZoneProps) {
       <p className="text-sm text-fg-muted">or</p>
       {/* The <input> is visually hidden but still focusable; the label around
           it is what you see. has-focus-visible: shows the focus ring on it. */}
-      <label className="inline-block cursor-pointer rounded-md bg-accent px-3 py-1 text-sm text-on-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+      <label
+        className={`${buttonClass("primary")} cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent`}
+      >
         Choose files
         <input
           type="file"

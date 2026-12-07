@@ -100,4 +100,11 @@
     color: var(--color-fg);
     font-family: var(--font-sans);
   }
+
+  /* One keyboard-focus ring for everything (links, buttons, inputs,
+     summaries): visible only when focus came from the keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }

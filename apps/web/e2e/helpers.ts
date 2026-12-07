@@ -56,18 +56,16 @@ export const issuesStatus = (page: Page) =>
 export const verifyStatus = (page: Page) =>
   page.getByRole("form", { name: "Proof envelope" }).getByRole("status");
 
-/** The four column status chips, e.g. ["all checks pass", ...]. */
+/** The four column status badges, e.g. ["all checks pass", ...]. */
+const columnBadges = (page: Page) =>
+  page.locator("article header [data-status]");
+
 export async function chips(page: Page): Promise<string[]> {
-  return page.locator("article header p span").allTextContents();
+  return columnBadges(page).allTextContents();
 }
 
 export async function expectAllChips(page: Page, text: string) {
-  await expect(page.locator("article header p span")).toHaveText([
-    text,
-    text,
-    text,
-    text,
-  ]);
+  await expect(columnBadges(page)).toHaveText([text, text, text, text]);
 }
 
 export async function verifyProof(page: Page) {

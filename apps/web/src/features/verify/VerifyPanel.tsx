@@ -1,4 +1,5 @@
 import type { VerificationState } from "./useProofVerification";
+import { Button } from "../../shared/ui/Button";
 
 type VerifyPanelProps = {
   state: VerificationState;
@@ -11,23 +12,10 @@ export function VerifyPanel({ state, onVerify, onCancel }: VerifyPanelProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onVerify}
-          disabled={running}
-          className="rounded-md bg-accent px-3 py-1 text-sm text-on-accent disabled:opacity-50"
-        >
+        <Button variant="primary" onClick={onVerify} disabled={running}>
           {state.status === "done" ? "Verify again" : "Verify proof"}
-        </button>
-        {running && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-md border border-line px-3 py-1 text-sm"
-          >
-            Cancel
-          </button>
-        )}
+        </Button>
+        {running && <Button onClick={onCancel}>Cancel</Button>}
       </div>
       {/* One live region for every outcome: screen readers hear each change. */}
       <p role="status" className="flex items-center gap-2 text-sm">

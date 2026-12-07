@@ -10,6 +10,8 @@ import type { ActionDispatch } from "react";
 import { SpecText } from "../../shared/SpecText";
 import type { ChoiceChanged, DraftAction } from "../workbench/workbenchDraft";
 import { describeTarget, standardName } from "./highlights";
+import { ScanSearch } from "lucide-react";
+import { Button } from "../../shared/ui/Button";
 
 type MappingIssuesPanelProps = {
   choices: MappingChoices;
@@ -54,13 +56,13 @@ export function MappingIssuesPanel({
       {changed > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-warn">
           {changed} changed from the kit's choice.
-          <button
-            type="button"
+          <Button
+            variant="quiet"
+            size="sm"
             onClick={() => dispatch({ type: "choicesReset" })}
-            className="rounded-md border border-line px-2 py-0.5 text-fg hover:bg-surface-sunken"
           >
             Reset choices
-          </button>
+          </Button>
         </p>
       )}
       <ul className="space-y-2">
@@ -191,14 +193,16 @@ function IssueItem({
           {issue.affects.map(describeTarget).join(", ")}
         </p>
         {/* aria-pressed: a toggle button. Screen readers say "pressed". */}
-        <button
-          type="button"
+        <Button
+          size="sm"
           aria-pressed={selected}
           onClick={onToggleSelected}
-          className="rounded-md border border-line px-2 py-0.5 hover:bg-surface-sunken"
+          // Pressed looks pressed: accent border and text.
+          className="aria-pressed:border-accent aria-pressed:text-accent"
         >
+          <ScanSearch aria-hidden size={13} />
           Show in columns
-        </button>
+        </Button>
       </div>
     </details>
   );

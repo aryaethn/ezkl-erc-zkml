@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("empty Home lists what is missing", async ({ page }) => {
-  await expect(checklist(page).locator("span:first-child")).toHaveText([
+  await expect(checklist(page).locator("[data-status]")).toHaveText([
     "MISSING",
     "MISSING",
     "MISSING",
@@ -51,7 +51,7 @@ test("drag and drop all six files, load, and verify", async ({ page }) => {
     .locator("..")
     .dispatchEvent("drop", { dataTransfer });
 
-  await expect(checklist(page).locator("span:first-child")).toHaveText([
+  await expect(checklist(page).locator("[data-status]")).toHaveText([
     "OK",
     "OK",
     "OK",

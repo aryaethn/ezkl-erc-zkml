@@ -1,14 +1,9 @@
-import type { AdapterResult, CheckStatus } from "@ezkl-erc-zkml/adapters";
+import type { AdapterResult } from "@ezkl-erc-zkml/adapters";
 import { HexValue } from "../../shared/HexValue";
 import { SpecText } from "../../shared/SpecText";
 import { HIGHLIGHT_CLASS } from "../issues/highlights";
-
-const STATUS_CLASS: Record<CheckStatus, string> = {
-  pass: "text-pass",
-  fail: "text-fail",
-  warn: "text-warn",
-  info: "text-fg-muted",
-};
+import { Card } from "../../shared/ui/Card";
+import { StatusBadge } from "../../shared/ui/StatusBadge";
 
 // Renders any standard's AdapterResult: one component for all four columns,
 // which is what the shared result shape (decision F3) was for.
@@ -27,9 +22,10 @@ export function StandardColumn({
   const headingId = `${pin.standard}-heading`;
 
   return (
-    <article
+    <Card
+      as="article"
       aria-labelledby={headingId}
-      className="min-w-0 space-y-4 rounded-xl border border-line bg-surface-raised p-3"
+      className="min-w-0 space-y-4"
     >
       <header className="space-y-1">
         <h3 id={headingId} className="font-semibold">
@@ -44,14 +40,9 @@ export function StandardColumn({
           >
             pinned @ {pin.commit.slice(0, 8)}
           </a>
-          {/* Status as a word, not only a colour. */}
-          <span
-            className={
-              failing ? "font-semibold text-fail" : "font-semibold text-pass"
-            }
-          >
+          <StatusBadge status={failing ? "fail" : "pass"}>
             {failing ? `${failing} failing` : "all checks pass"}
-          </span>
+          </StatusBadge>
         </p>
       </header>
 
@@ -114,11 +105,7 @@ export function StandardColumn({
         <ul className="space-y-2 text-xs">
           {checks.map((check) => (
             <li key={check.id}>
-              <span
-                className={`font-mono font-semibold uppercase ${STATUS_CLASS[check.status]}`}
-              >
-                {check.status}
-              </span>{" "}
+              <StatusBadge status={check.status}>{check.status}</StatusBadge>{" "}
               {check.message}
               {check.specQuote && (
                 <details className="mt-1">
@@ -134,6 +121,6 @@ export function StandardColumn({
           ))}
         </ul>
       </section>
-    </article>
+    </Card>
   );
 }

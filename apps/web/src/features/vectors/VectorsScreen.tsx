@@ -14,6 +14,9 @@ import { useEffect, useRef, useState } from "react";
 import { verifier, VerificationCancelled } from "../verify/verifierClient";
 import { useWorkbench } from "../workbench/workbenchContext";
 import { parseDraft, type DraftState } from "../workbench/workbenchDraft";
+import { Download } from "lucide-react";
+import { Button } from "../../shared/ui/Button";
+import { StatusBadge } from "../../shared/ui/StatusBadge";
 
 const STANDARDS = Object.keys(SPEC_PINS) as StandardId[];
 
@@ -157,22 +160,11 @@ export function VectorsScreen() {
         </p>
         {envelope && scenario ? (
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={generate}
-              disabled={isRunning}
-              className="rounded-md bg-accent px-3 py-1 text-sm text-on-accent disabled:opacity-50"
-            >
+            <Button variant="primary" onClick={generate} disabled={isRunning}>
               {generatedPack ? "Generate again" : "Generate pack"}
-            </button>
+            </Button>
             {isRunning && (
-              <button
-                type="button"
-                onClick={() => verifier.cancel()}
-                className="rounded-md border border-line px-3 py-1 text-sm"
-              >
-                Cancel
-              </button>
+              <Button onClick={() => verifier.cancel()}>Cancel</Button>
             )}
           </div>
         ) : (
@@ -199,13 +191,10 @@ export function VectorsScreen() {
             <h2 id="pack-heading" className="text-lg font-semibold">
               Pack
             </h2>
-            <button
-              type="button"
-              onClick={download}
-              className="rounded-md border border-line px-3 py-1 text-sm hover:bg-surface-sunken"
-            >
+            <Button onClick={download}>
+              <Download aria-hidden size={14} />
               Download pack ({Math.round(generatedPack.json.length / 1024)} KB)
-            </button>
+            </Button>
           </div>
           <p className="text-sm text-fg-muted">
             From {generatedPack.source}. Format {generatedPack.pack.format}.
@@ -270,10 +259,9 @@ export function VectorsScreen() {
                       </td>
                     ))}
                     <td className="p-2">
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
                         onClick={() => openInWorkbench(vectorCase)}
-                        className="rounded-md border border-line px-2 py-0.5 whitespace-nowrap hover:bg-surface-sunken"
                       >
                         Open in Workbench
                         {/* Hidden text makes each button's name unique
@@ -281,7 +269,7 @@ export function VectorsScreen() {
                             starts with the words on screen. Browsers add a
                             space before hidden text, so no leading ":". */}
                         <span className="sr-only">({vectorCase.title})</span>
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -297,12 +285,9 @@ export function VectorsScreen() {
 function OutcomeCell({ outcome }: { outcome: AdapterOutcome }) {
   return (
     <>
-      {/* Pass/fail as a word, not only a colour. */}
-      <span
-        className={`font-mono font-semibold uppercase ${outcome.pass ? "text-pass" : "text-fail"}`}
-      >
+      <StatusBadge status={outcome.pass ? "pass" : "fail"}>
         {outcome.pass ? "pass" : "fail"}
-      </span>{" "}
+      </StatusBadge>{" "}
       {outcome.value}
       {outcome.revert && (
         <span className="block font-mono break-all text-fg-muted">

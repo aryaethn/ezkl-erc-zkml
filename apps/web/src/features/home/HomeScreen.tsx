@@ -8,6 +8,8 @@ import {
 import { DropZone } from "../intake/DropZone";
 import { readArtifacts, type RequiredFiles } from "../intake/readArtifacts";
 import { useWorkbench } from "../workbench/workbenchContext";
+import { Button } from "../../shared/ui/Button";
+import { StatusBadge } from "../../shared/ui/StatusBadge";
 
 const size = (file: File) =>
   file.size > 1024 * 1024
@@ -73,13 +75,7 @@ export function HomeScreen() {
           Check one EZKL proof against ERC-7992, ERC-8274, ERC-8004 and
           ERC-8183. Your files are read in this browser and never uploaded.
         </p>
-        <button
-          type="button"
-          onClick={loadExample}
-          className="rounded-md border border-line px-3 py-1 text-sm hover:bg-surface-sunken"
-        >
-          Open the bundled example
-        </button>
+        <Button onClick={loadExample}>Open the bundled example</Button>
       </section>
 
       <section aria-labelledby="your-files" className="space-y-4">
@@ -94,11 +90,11 @@ export function HomeScreen() {
             const file = assigned[r.role];
             return (
               <li key={r.role} className="flex flex-wrap gap-x-2">
-                <span
-                  className={`font-mono font-semibold ${file ? "text-pass" : r.required ? "text-fail" : "text-fg-muted"}`}
+                <StatusBadge
+                  status={file ? "pass" : r.required ? "fail" : "info"}
                 >
                   {file ? "OK" : r.required ? "MISSING" : "OPTIONAL"}
-                </span>
+                </StatusBadge>
                 <span className="font-mono">{r.fileName}</span>
                 <span className="text-fg-muted">
                   {file ? `${file.name}, ${size(file)}` : r.purpose}
@@ -141,14 +137,13 @@ export function HomeScreen() {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
+          <Button
+            variant="primary"
             onClick={load}
             disabled={missing.length > 0 || loading}
-            className="rounded-md bg-accent px-3 py-1 text-sm text-on-accent disabled:opacity-50"
           >
             {loading ? "Reading files…" : "Load into the Workbench"}
-          </button>
+          </Button>
           {missing.length > 0 && (
             <span className="text-sm text-fg-muted">
               Still needed: {missing.map((r) => r.fileName).join(", ")}

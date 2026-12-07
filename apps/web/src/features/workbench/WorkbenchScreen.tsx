@@ -17,6 +17,8 @@ import { ScenarioEditor } from "./ScenarioEditor";
 import { StandardColumn } from "./StandardColumn";
 import { useWorkbench } from "./workbenchContext";
 import { parseDraft } from "./workbenchDraft";
+import { RotateCcw } from "lucide-react";
+import { Button } from "../../shared/ui/Button";
 
 export function WorkbenchScreen() {
   // The draft lives in WorkbenchProvider (shared with Home). Everything below
@@ -97,13 +99,10 @@ export function WorkbenchScreen() {
         <h1 tabIndex={-1} className="text-2xl font-semibold">
           Workbench
         </h1>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "exampleLoaded" })}
-          className="rounded-md border border-line px-3 py-1 text-sm hover:bg-surface-sunken"
-        >
+        <Button onClick={() => dispatch({ type: "exampleLoaded" })}>
+          <RotateCcw aria-hidden size={14} />
           Reset to example
-        </button>
+        </Button>
       </div>
 
       {/* Three regions on wide screens, stacked on narrow ones.
