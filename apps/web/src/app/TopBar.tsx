@@ -10,12 +10,18 @@ export function TopBar() {
   const screens = useRouter().routeTree.children ?? [];
 
   return (
-    <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-surface-raised px-4 py-2">
+    // Phones: name + theme switch on row 1, the menu on its own row 2.
+    // md and up: one row. `order` changes the VISUAL order only; the reading
+    // and Tab order stay name, menu, theme switch (the order in the code).
+    <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-surface-raised px-4 py-2">
       {/* Not an <h1>: each screen's own title is the page's h1. */}
       <span className="font-semibold">ezkl-erc-zkml</span>
 
-      <nav aria-label="Main" className="flex-1">
-        <ul className="flex flex-wrap gap-1">
+      <nav
+        aria-label="Main"
+        className="order-last -mx-2 w-full overflow-x-auto md:order-none md:mx-0 md:w-auto md:flex-1"
+      >
+        <ul className="flex gap-1">
           {screens.map((route) => (
             <li key={route.id}>
               {/* <Link> renders a real <a href>: middle-click, "copy link" and
@@ -36,7 +42,9 @@ export function TopBar() {
         </ul>
       </nav>
 
-      <ThemeToggle />
+      <div className="ml-auto md:ml-0">
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "og-image": "node scripts/make-og-image.mjs"
   },
   "dependencies": {
     "@ezkl-erc-zkml/adapters": "workspace:^",

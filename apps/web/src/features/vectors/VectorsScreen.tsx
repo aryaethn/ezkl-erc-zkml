@@ -214,7 +214,9 @@ export function VectorsScreen() {
               <th scope> let screen readers announce "ERC-8274, column" with
               each cell. */}
           <Card className="overflow-x-auto p-0">
-            <table className="w-full border-collapse text-left text-xs">
+            {/* min-w: on a phone the table scrolls sideways inside its card
+                instead of squeezing every column to a few letters. */}
+            <table className="w-full min-w-[56rem] border-collapse text-left text-xs">
               <caption className="border-b border-line p-3 text-left text-sm text-fg-muted">
                 Expected outcome of each case in each standard. Failures are
                 expected: each invalid case must fail for its own reason.

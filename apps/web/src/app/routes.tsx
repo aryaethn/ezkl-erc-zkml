@@ -6,7 +6,6 @@ import {
 import { HomeScreen } from "../features/home/HomeScreen";
 import { SpecsScreen } from "../features/specs/SpecsScreen";
 import { VectorsScreen } from "../features/vectors/VectorsScreen";
-import { VerifyScreen } from "../features/verify/VerifyScreen";
 import { WorkbenchScreen } from "../features/workbench/WorkbenchScreen";
 import { NotFoundScreen } from "./NotFoundScreen";
 import { RootLayout } from "./RootLayout";
@@ -46,12 +45,6 @@ const workbenchRoute = createRoute({
   component: WorkbenchScreen,
   ...screen("Workbench"),
 });
-const verifyRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/verify",
-  component: VerifyScreen,
-  ...screen("Verify"),
-});
 const vectorsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/vectors",
@@ -72,7 +65,8 @@ const specsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   workbenchRoute,
-  verifyRoute,
+  // No Verify screen yet (decision B4): verification lives on the Workbench
+  // until the in-browser EVM verifier (v1) gives it a screen of its own.
   vectorsRoute,
   specsRoute,
 ]);
