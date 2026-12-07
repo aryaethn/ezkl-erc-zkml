@@ -123,9 +123,15 @@ jobs:
       - name: Add the deep-link fallback
         run: cp apps/web/dist/index.html apps/web/dist/404.html
 
+      # One upload name per run ATTEMPT: re-running a failed deploy uploads
+      # again, and two uploads with one name make deploy-pages refuse to pick
+      # (found 2026-12-07, run 47773275975).
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: apps/web/dist
+          name: github-pages-${{ github.run_attempt }}
 
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
