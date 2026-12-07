@@ -22,12 +22,13 @@ export const VECTOR_FORMAT = "ezkl-erc-zkml/vectors/v1";
 
 /**
  * Runs the backend verifier on some evidence, checking the verifying key
- * against `vkHash`. Throws when it cannot check at all (not a rejection).
+ * against `vkHash`. Resolves to null when it could not check at all (not the
+ * same as a rejection). A THROW stops the whole pack (e.g. Cancel).
  */
 export type VerifyEvidence = (
   proof: Envelope["proof"],
   vkHash: Hex,
-) => Promise<ProofVerification>;
+) => Promise<ProofVerification | null>;
 
 type CaseInput = { envelope: Envelope; scenario: Scenario };
 
@@ -208,18 +209,14 @@ export async function buildVectorPack(
   // One case at a time: the verifier is a single worker / engine.
   for (const definition of VECTOR_CASES) {
     const { envelope, scenario } = definition.derive(base);
-    let verification: VectorCase["verification"] = null;
-    try {
-      const result = await verify(envelope.proof, envelope.model.vkHash);
-      // Only the two booleans: the engine's wording of WHY may differ
-      // between builds, and vectors must not depend on wording (V5).
-      verification = {
-        proofValid: result.proofValid,
-        vkMatches: result.vkMatches,
-      };
-    } catch {
-      verification = null; // could not check: the adapters assume nothing
-    }
+    const result = await verify(envelope.proof, envelope.model.vkHash);
+    // Only the two booleans: the engine's wording of WHY may differ between
+    // builds, and vectors must not depend on wording (V5). null = could not
+    // check, so the adapters assume nothing.
+    const verification: VectorCase["verification"] = result && {
+      proofValid: result.proofValid,
+      vkMatches: result.vkMatches,
+    };
     const expected = Object.fromEntries(
       Object.entries(ADAPTERS).map(([standard, adapter]) => [
         standard,

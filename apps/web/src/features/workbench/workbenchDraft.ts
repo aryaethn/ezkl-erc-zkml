@@ -209,15 +209,23 @@ export type DraftSource =
       srsSha256: string;
     };
 
-function draftFrom(envelope: Envelope, scenario: Scenario): DraftState {
+/** Every field's text, read from a typed envelope and scenario. */
+function valuesFrom(
+  envelope: Envelope,
+  scenario: Scenario,
+): Record<FieldId, string> {
   const values = {} as Record<FieldId, string>;
   for (const field of ALL_FIELDS) {
     values[field.id] = field.id.startsWith("scenario.")
       ? getPath(scenario, field.id.slice("scenario.".length))
       : getPath(envelope, field.id);
   }
+  return values;
+}
+
+function draftFrom(envelope: Envelope, scenario: Scenario): DraftState {
   return {
-    values,
+    values: valuesFrom(envelope, scenario),
     touched: {},
     evidence: { backend: envelope.backend, proof: envelope.proof },
     artifacts: EXAMPLE_ARTIFACTS,
@@ -238,6 +246,13 @@ export type DraftAction =
   | { type: "exampleLoaded" }
   | ChoiceChanged
   | { type: "choicesReset" }
+  | {
+      /** A conformance-vector case opened from the Vectors screen (V6). */
+      type: "caseLoaded";
+      envelope: Envelope;
+      scenario: Scenario;
+      choices: MappingChoices;
+    }
   | {
       type: "artifactsLoaded";
       load: EzklLoad;
@@ -278,6 +293,20 @@ export function draftReducer(
       };
     case "choicesReset":
       return { ...state, choices: DEFAULT_MAPPING_CHOICES };
+    case "caseLoaded":
+      // Everything the case says replaces the draft. The artifacts (vk,
+      // settings, SRS) and their source stay: the case was built against them.
+      return {
+        ...state,
+        values: valuesFrom(action.envelope, action.scenario),
+        touched: {},
+        evidence: {
+          backend: action.envelope.backend,
+          proof: action.envelope.proof,
+        },
+        hints: {},
+        choices: action.choices,
+      };
     case "artifactsLoaded": {
       // New evidence; derived claims replace the old ones. modelId, uri, the
       // scenario (K6) and the mapping choices are kept: they describe where

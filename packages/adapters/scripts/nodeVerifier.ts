@@ -1,7 +1,7 @@
 // EZKL verification in Node, for the vector script and tests. Same rules as
 // the browser worker (apps/web/src/features/verify/verifier.worker.ts): a
 // throw saying "Verification failed" is a rejection; any other throw means
-// the engine could not check at all.
+// the engine could not check at all (null).
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -47,7 +47,7 @@ export function nodeVerifier(dir: URL = EXAMPLE_ARTIFACTS): VerifyEvidence {
       return { proofValid: verify(proofBytes, vk, settings, srs), vkMatches };
     } catch (error) {
       const message = String(error);
-      if (!message.includes("Verification failed")) throw error;
+      if (!message.includes("Verification failed")) return null;
       const reason = message.replace(/^.*Verification failed: /, "");
       return { proofValid: false, vkMatches, reason };
     }
