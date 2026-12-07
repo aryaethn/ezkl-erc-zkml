@@ -13,6 +13,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { verifier, VerificationCancelled } from "../verify/verifierClient";
 import { useWorkbench } from "../workbench/workbenchContext";
+import { PackCheck } from "./PackCheck";
 import { parseDraft, type DraftState } from "../workbench/workbenchDraft";
 import { Download } from "lucide-react";
 import { Button } from "../../shared/ui/Button";
@@ -285,6 +286,8 @@ export function VectorsScreen() {
           </Card>
         </section>
       )}
+
+      <PackCheck />
     </div>
   );
 }

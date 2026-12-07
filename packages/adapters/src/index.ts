@@ -76,7 +76,18 @@ export type {
   Revert,
 } from "./adapters/types.ts";
 export {
+  checkVectorPack,
+  compareExpected,
+  MAX_PACK_BYTES,
+  vectorPackSchema,
+  type CaseCheck,
+  type PackCheck,
+  type StandardCheck,
+  type ValueDiff,
+} from "./packCheck.ts";
+export {
   buildVectorPack,
+  expectedFrom,
   serializeVectorPack,
   VECTOR_CASES,
   VECTOR_FORMAT,
@@ -91,6 +102,7 @@ export { SPEC_PINS, type SpecPin, type StandardId } from "./specs.ts";
 export { ADAPTERS } from "./adapters/index.ts";
 export {
   DEFAULT_MAPPING_CHOICES,
+  mappingChoicesSchema,
   type MappingChoices,
 } from "./mappingChoices.ts";
 export {

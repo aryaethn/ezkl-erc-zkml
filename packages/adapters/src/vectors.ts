@@ -181,7 +181,8 @@ export type VectorPack = {
   cases: VectorCase[];
 };
 
-function expectedFrom(result: AdapterResult): ExpectedResult {
+/** The machine-comparable part of an adapter's result (V5). */
+export function expectedFrom(result: AdapterResult): ExpectedResult {
   return {
     outcome: result.outcome,
     calls: result.calls.map(({ to, signature, calldata }) => ({
