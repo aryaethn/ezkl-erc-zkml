@@ -32,7 +32,7 @@ export function ScenarioEditor({
   ).length;
   return (
     <details className="rounded-lg border border-line p-3">
-      <summary className="cursor-pointer text-sm font-semibold">
+      <summary className="min-h-6 cursor-pointer py-1 text-sm font-semibold">
         Scenario
         {scenarioErrors > 0 && (
           <span className="text-fail"> ({scenarioErrors} invalid)</span>

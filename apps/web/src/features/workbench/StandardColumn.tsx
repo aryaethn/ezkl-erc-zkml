@@ -40,7 +40,7 @@ export function StandardColumn({
             href={pin.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-fg-muted underline underline-offset-2 hover:text-fg"
+            className="inline-flex min-h-6 items-center gap-1 font-mono text-fg-muted underline underline-offset-2 hover:text-fg"
           >
             pinned @ {pin.commit.slice(0, 8)}
             <ExternalLink aria-hidden size={12} />
@@ -84,7 +84,7 @@ export function StandardColumn({
               {/* Collapsed by default: the signature and calldata are what
                   you send; the arguments are one click away. */}
               <details open={showsHighlight}>
-                <summary className="cursor-pointer text-xs text-fg-muted hover:text-fg">
+                <summary className="min-h-6 cursor-pointer py-1 text-xs text-fg-muted hover:text-fg">
                   {call.args.length} argument{call.args.length === 1 ? "" : "s"}
                 </summary>
                 <dl className="mt-1.5 space-y-1.5 text-xs">
@@ -131,7 +131,7 @@ export function StandardColumn({
               {check.message}
               {check.specQuote && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-fg-muted">
+                  <summary className="min-h-6 cursor-pointer py-1 text-fg-muted">
                     Spec text
                   </summary>
                   <blockquote className="mt-1 border-l-2 border-line pl-2 text-fg-muted">

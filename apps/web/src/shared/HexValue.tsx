@@ -27,7 +27,7 @@ export function HexValue({ value, label }: HexValueProps) {
   return (
     <div className="flex min-w-0 items-start gap-1.5">
       <details className="min-w-0 flex-1">
-        <summary className="cursor-pointer font-mono text-xs">
+        <summary className="min-h-6 cursor-pointer py-1 font-mono text-xs">
           {shorten(value)} <span className="text-fg-muted">({size})</span>
         </summary>
         <pre className="mt-1 max-h-48 overflow-y-auto rounded bg-surface-sunken p-2 font-mono text-xs break-all whitespace-pre-wrap">

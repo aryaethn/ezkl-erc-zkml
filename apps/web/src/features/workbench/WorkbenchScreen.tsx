@@ -109,7 +109,10 @@ export function WorkbenchScreen() {
       {/* Three regions on wide screens, stacked on narrow ones.
           minmax(0, …): a grid column's minimum is normally its content's width,
           and one long hex string would then stretch the column off-screen. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,20rem)]">
+      {/* lg (1024-1279): Envelope | Standards, Issues below both.
+          xl (1280+): three regions, Issues sticky on the right. Three regions
+          at 1024 left each standard 144 px wide (found 2026-12-07). */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,20rem)]">
         <section aria-labelledby="envelope-heading" className="space-y-3">
           <h2 id="envelope-heading" className="text-lg font-semibold">
             Envelope
@@ -145,7 +148,7 @@ export function WorkbenchScreen() {
 
         <section
           aria-labelledby="standards-heading"
-          className="min-w-0 space-y-3"
+          className="@container min-w-0 space-y-3"
         >
           <h2 id="standards-heading" className="text-lg font-semibold">
             Standards
@@ -155,7 +158,11 @@ export function WorkbenchScreen() {
               Fix the invalid fields to see the four standards.
             </p>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+            // Container queries (@container on the section): the number of
+            // columns follows the Standards region's OWN width, not the
+            // window's, because that region is narrow or wide depending on
+            // what sits beside it. 1 column, 2 from 36rem, 4 from 72rem.
+            <div className="grid gap-4 @xl:grid-cols-2 @6xl:grid-cols-4">
               {results.map((result) => (
                 <StandardColumn
                   key={result.pin.standard}
@@ -167,13 +174,13 @@ export function WorkbenchScreen() {
           )}
         </section>
 
-        {/* Sticky on wide screens: it stays in view while the columns
+        {/* Sticky on xl screens: it stays in view while the columns
             scroll, so "Show in columns" outlines appear next to the issue
             (decision B5). self-start: a grid item stretches to the row's
             height by default, and a full-height item has nowhere to stick. */}
         <section
           aria-labelledby="issues-heading"
-          className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+          className="space-y-3 lg:col-span-2 xl:sticky xl:top-4 xl:col-span-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:pr-1"
         >
           <h2 id="issues-heading" className="text-lg font-semibold">
             Issues

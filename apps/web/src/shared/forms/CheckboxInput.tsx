@@ -21,6 +21,7 @@ export function CheckboxInput({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
+        className="size-5"
       />
       <label htmlFor={id} className="font-mono text-sm">
         {label}

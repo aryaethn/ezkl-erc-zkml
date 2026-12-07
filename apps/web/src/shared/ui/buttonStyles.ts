@@ -11,7 +11,7 @@ const base =
 
 const sizes: Record<ButtonSize, string> = {
   md: "px-3 py-1.5 text-sm",
-  sm: "px-2 py-0.5 text-xs",
+  sm: "min-h-6 px-2 py-0.5 text-xs", // min-h-6 = 24 px: WCAG 2.5.8 target size
 };
 
 const variants: Record<ButtonVariant, string> = {

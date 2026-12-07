@@ -115,7 +115,7 @@ function SpecLink({ href, children }: { href: string; children: string }) {
         href={href}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1 text-accent underline underline-offset-2"
+        className="inline-flex min-h-6 items-center gap-1 text-accent underline underline-offset-2"
       >
         {children}
         <ExternalLink aria-hidden size={13} />
