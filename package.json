@@ -1,6 +1,7 @@
 {
   "name": "ezkl-erc-zkml",
   "private": true,
+  "license": "Apache-2.0",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "dev": "pnpm --filter @ezkl-erc-zkml/web dev",
