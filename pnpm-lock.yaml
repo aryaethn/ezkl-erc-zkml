@@ -93,6 +93,9 @@ importers:
 
   packages/adapters:
     dependencies:
+      '@ezkljs/engine':
+        specifier: 22.0.1
+        version: 22.0.1
       viem:
         specifier: ^2.58.10
         version: 2.58.10(typescript@6.0.3)(zod@4.6.7)
@@ -100,9 +103,22 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@ezkljs/engine':
-        specifier: 22.0.1
-        version: 22.0.1
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.11
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
+
+  packages/cli:
+    dependencies:
+      '@ezkl-erc-zkml/adapters':
+        specifier: workspace:^
+        version: link:../adapters
+    devDependencies:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.11

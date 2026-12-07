@@ -11,7 +11,7 @@ import {
   ezklV22TinyLinear,
   serializeVectorPack,
 } from "../src/index.ts";
-import { nodeVerifier } from "./nodeVerifier.ts";
+import { nodeVerifier } from "../node/index.ts";
 
 export const VECTOR_PACK_FILE = new URL(
   "../../../vectors/tiny-linear.vectors.json",

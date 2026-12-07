@@ -1,6 +1,6 @@
 // Readable diffs of two long values (decision A3). A 4 KB calldata that
-// differs in one byte must show THAT byte, not two walls of hex. Pure logic,
-// no React: the component that draws it is DiffValue.
+// differs in one byte must show THAT byte, not two walls of hex. Pure logic:
+// the web app draws it with DiffValue, the CLI as text (step B).
 
 export type Segment = { text: string; changed: boolean };
 export type ValueDiffView = {

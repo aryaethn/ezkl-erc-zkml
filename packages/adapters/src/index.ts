@@ -100,6 +100,7 @@ export {
 export { defaultScenario, scenarioSchema, type Scenario } from "./scenario.ts";
 export { SPEC_PINS, type SpecPin, type StandardId } from "./specs.ts";
 export { ADAPTERS } from "./adapters/index.ts";
+export { diffValues, type Segment, type ValueDiffView } from "./valueDiff.ts";
 export {
   DEFAULT_MAPPING_CHOICES,
   mappingChoicesSchema,

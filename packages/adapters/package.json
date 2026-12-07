@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./node": "./node/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
@@ -13,11 +14,11 @@
     "make-vectors": "node scripts/make-vectors.ts"
   },
   "dependencies": {
+    "@ezkljs/engine": "22.0.1",
     "viem": "^2.58.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@ezkljs/engine": "22.0.1",
     "@types/node": "^26.6.6",
     "typescript": "~6.0.3",
     "vitest": "5.1.2"

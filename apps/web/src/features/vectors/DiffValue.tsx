@@ -1,4 +1,4 @@
-import { diffValues } from "../../shared/valueDiff";
+import { diffValues } from "@ezkl-erc-zkml/adapters";
 
 /** Two rows, pack vs kit, with only the differing parts highlighted. */
 export function DiffValue({

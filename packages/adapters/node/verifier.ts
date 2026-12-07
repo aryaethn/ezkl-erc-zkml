@@ -29,15 +29,23 @@ export const EXAMPLE_ARTIFACTS = new URL(
   import.meta.url,
 );
 
-/** A VerifyEvidence that uses the vk, settings and SRS in `dir`. */
-export function nodeVerifier(dir: URL = EXAMPLE_ARTIFACTS): VerifyEvidence {
-  const read = (name: string) =>
-    new Uint8ClampedArray(readFileSync(new URL(name, dir)));
-  const [vk, settings, srs] = [
-    read("vk.key"),
-    read("settings.json"),
-    read("kzg.srs"),
-  ];
+/** Where the verifying files are: a folder with EZKL's default names, or paths. */
+export type VerifierFiles = URL | { vk: string; settings: string; srs: string };
+
+/** A VerifyEvidence that uses this verifying key, settings and SRS. */
+export function nodeVerifier(
+  files: VerifierFiles = EXAMPLE_ARTIFACTS,
+): VerifyEvidence {
+  const read = (path: string | URL) =>
+    new Uint8ClampedArray(readFileSync(path));
+  const [vk, settings, srs] =
+    files instanceof URL
+      ? [
+          read(new URL("vk.key", files)),
+          read(new URL("settings.json", files)),
+          read(new URL("kzg.srs", files)),
+        ]
+      : [read(files.vk), read(files.settings), read(files.srs)];
   return async (proof, vkHash) => {
     const proofBytes = new Uint8ClampedArray(
       new TextEncoder().encode(JSON.stringify(toEzklProofJson(proof))),
