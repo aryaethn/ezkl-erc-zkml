@@ -14,3 +14,6 @@ specs/erc-*.md
 
 # Generated conformance vectors: byte-exact output of make-vectors (Phase 9)
 vectors/
+
+# Generated reference-contract bytecode: byte-exact output of compile-contracts (step F)
+packages/adapters/src/contracts/compiled.ts
