@@ -212,3 +212,53 @@ describe("calldata --json scenario", () => {
     expect(second.standards.erc8183.calls[0].args[0].value).toBe("8");
   });
 });
+
+describe("verify --evm (step E)", () => {
+  it("runs the Solidity verifier too: accepted, with gas and size", async () => {
+    const { code, out } = await cli("verify", example, "--evm", "--json");
+    expect(code).toBe(EXIT.ok);
+    const r = JSON.parse(out);
+    expect(r.evm.accepted).toBe(true);
+    expect(r.evm.gasUsed).toBe("572515");
+    expect(r.evm.codeSize).toBeLessThanOrEqual(r.evm.maxCodeSize);
+    expect(r.verifiersAgree).toBe(true);
+  });
+
+  it("both verifiers reject a tampered proof, and agree (exit 1)", async () => {
+    const dir = exampleCopy((d) => {
+      const proof = JSON.parse(readFileSync(join(d, "proof.json"), "utf8"));
+      proof.hex_proof =
+        proof.hex_proof.slice(0, -1) +
+        (proof.hex_proof.at(-1) === "0" ? "1" : "0");
+      writeFileSync(join(d, "proof.json"), JSON.stringify(proof));
+    });
+    const r = JSON.parse((await cli("verify", dir, "--evm", "--json")).out);
+    expect(r.verification.proofValid).toBe(false);
+    expect(r.evm.accepted).toBe(false);
+    expect(r.verifiersAgree).toBe(true);
+  });
+
+  it("reports a disagreement as a failure", async () => {
+    // A fake 'verifier' whose verifyProof always returns true: creation code
+    // that deploys the runtime PUSH1 1, PUSH1 0, MSTORE, PUSH1 32, PUSH1 0, RETURN.
+    const alwaysTrue = "0x600a600c600039600a6000f3600160005260206000f3";
+    const dir = exampleCopy((d) => {
+      const proof = JSON.parse(readFileSync(join(d, "proof.json"), "utf8"));
+      proof.hex_proof =
+        proof.hex_proof.slice(0, -1) +
+        (proof.hex_proof.at(-1) === "0" ? "1" : "0");
+      writeFileSync(join(d, "proof.json"), JSON.stringify(proof));
+      writeFileSync(join(d, "verifier.bin"), alwaysTrue);
+    });
+    const { code, out } = await cli("verify", dir, "--evm");
+    expect(code).toBe(EXIT.failed);
+    expect(out).toContain("DISAGREE");
+  });
+
+  it("without a verifier file it says how to give one (exit 2)", async () => {
+    const dir = exampleCopy((d) => rmSync(join(d, "verifier.bin")));
+    const { code, err } = await cli("verify", dir, "--evm");
+    expect(code).toBe(EXIT.usage);
+    expect(err).toContain("--verifier");
+  });
+});

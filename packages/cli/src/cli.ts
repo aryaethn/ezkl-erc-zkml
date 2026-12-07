@@ -31,6 +31,13 @@ import {
   resolveEzklPaths,
   type EzklRole,
 } from "@ezkl-erc-zkml/adapters/node";
+import {
+  EVM_HARDFORK,
+  evmVerify,
+  MAX_CONTRACT_SIZE,
+  parseVerifierBytecode,
+  type EvmVerification,
+} from "@ezkl-erc-zkml/adapters/evm";
 
 // The command-line tool (step B). run() is the whole program: it takes the
 // arguments and where to write, and RETURNS the exit code (B4). It never calls
@@ -57,6 +64,7 @@ Usage (from the repository root):
 Commands:
   envelope <dir>     Build the proof envelope from the EZKL files in <dir>
   verify <dir>       Verify the proof with EZKL and run the ERC-7992 checks
+                     (--evm: also run the Solidity verifier in an EVM)
   calldata <dir>     Every standard's calls, calldata and expected outcome
   vectors <dir>      Build a conformance vector pack (8 cases, real verification)
   check <pack.json>  Re-run a vector pack against the current adapters
@@ -74,6 +82,10 @@ Options:
   --proof, --settings, --vk, --srs, --onnx, --compiled <path>
                           A file with a non-default name
   --no-verify             calldata: skip EZKL verification (assume the proof is valid)
+  --evm                   verify: also run EZKL's Solidity verifier in an in-memory
+                          EVM, and report gas used and contract size
+  --verifier <path>       The compiled verifier (default: <dir>/verifier.bin; hex,
+                          or a Foundry / solc JSON artifact)
   -h, --help              This help
 
 Exit codes: 0 success, 1 check failed (invalid proof, failed binding,
@@ -97,6 +109,8 @@ const options = {
   onnx: { type: "string" },
   compiled: { type: "string" },
   verify: { type: "boolean", default: true },
+  evm: { type: "boolean" },
+  verifier: { type: "string" },
   help: { type: "boolean", short: "h" },
 } as const;
 
@@ -176,6 +190,7 @@ function paths(dir: string, values: Args, path: Resolve) {
     srs: values.srs,
     onnx: values.onnx,
     compiledCircuit: values.compiled,
+    verifier: values.verifier,
   };
   for (const [role, value] of Object.entries(flags))
     if (value) overrides[role as EzklRole] = path(value);
@@ -313,6 +328,31 @@ function envelopeCommand(dir: string, values: Args, io: Io, path: Resolve) {
   return EXIT.ok;
 }
 
+/** The Solidity verifier's answer for this envelope (decision E5). */
+async function verifyInEvm(
+  envelope: Envelope,
+  dir: string,
+  values: Args,
+  path: Resolve,
+) {
+  const file = paths(dir, values, path).verifier;
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    throw new UsageError(
+      `Missing ${EZKL_FILE_NAMES.verifier}: --evm needs the compiled Solidity verifier. Pass --verifier <path>.`,
+    );
+  }
+  let bytecode;
+  try {
+    bytecode = parseVerifierBytecode(text);
+  } catch (error) {
+    throw new UsageError(`${file}: ${(error as Error).message}`);
+  }
+  return evmVerify(bytecode, envelope.proof);
+}
+
 async function verifyCommand(dir: string, values: Args, io: Io, path: Resolve) {
   const { envelope } = loadEnvelope(dir, values, path);
   const verification = await verifyEnvelope(envelope, dir, values, path);
@@ -325,6 +365,13 @@ async function verifyCommand(dir: string, values: Args, io: Io, path: Resolve) {
     loadScenario(values, path),
     verification,
   );
+  const evm: EvmVerification | undefined = values.evm
+    ? await verifyInEvm(envelope, dir, values, path)
+    : undefined;
+  // The two verifiers judge the same proof: a disagreement is itself a finding.
+  const agree = evm === undefined || evm.accepted === verification.proofValid;
+  const verified = result.outcome.pass && agree;
+
   if (values.json) {
     io.out(
       json({
@@ -338,18 +385,46 @@ async function verifyCommand(dir: string, values: Args, io: Io, path: Resolve) {
           message,
         })),
         outcome: result.outcome,
+        ...(evm && {
+          evm: {
+            accepted: evm.accepted,
+            reverted: evm.reverted,
+            gasUsed: evm.gasUsed.toString(),
+            codeSize: evm.codeSize,
+            maxCodeSize: MAX_CONTRACT_SIZE,
+            hardfork: EVM_HARDFORK,
+          },
+          verifiersAgree: agree,
+        }),
       }),
     );
-  } else {
-    for (const check of result.checks)
-      io.out(`${check.status.toUpperCase().padEnd(4)}  ${check.message}\n`);
-    io.out(
-      result.outcome.pass
-        ? "\nVerified: ERC-7992 verifyInference would accept this inference.\n"
-        : `\nNot verified: ERC-7992 verifyInference reverts with ${result.outcome.revert?.error}.\n`,
-    );
+    return verified ? EXIT.ok : EXIT.failed;
   }
-  return result.outcome.pass ? EXIT.ok : EXIT.failed;
+
+  const line = (status: string, text: string) =>
+    io.out(`${status.toUpperCase().padEnd(4)}  ${text}\n`);
+  for (const check of result.checks) line(check.status, check.message);
+  if (evm) {
+    const n = (x: number | bigint) => x.toLocaleString("en-US");
+    line(
+      evm.accepted ? "pass" : "fail",
+      `Solidity verifier in the EVM (${EVM_HARDFORK}): ${evm.accepted ? "accepted" : evm.reverted ? "reverted" : "returned false"}, ${n(evm.gasUsed)} gas`,
+    );
+    line(
+      evm.codeSize <= MAX_CONTRACT_SIZE ? "pass" : "warn",
+      `Verifier contract: ${n(evm.codeSize)} bytes (EIP-170 limit ${n(MAX_CONTRACT_SIZE)})`,
+    );
+    if (!agree)
+      line("fail", "The WASM and Solidity verifiers DISAGREE about this proof");
+  }
+  io.out(
+    verified
+      ? "\nVerified: ERC-7992 verifyInference would accept this inference.\n"
+      : !agree
+        ? "\nNot verified: the two verifiers disagree.\n"
+        : `\nNot verified: ERC-7992 verifyInference reverts with ${result.outcome.revert?.error}.\n`,
+  );
+  return verified ? EXIT.ok : EXIT.failed;
 }
 
 async function calldataCommand(

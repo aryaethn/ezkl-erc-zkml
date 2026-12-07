@@ -13,6 +13,8 @@ export const EZKL_FILE_NAMES = {
   srs: "kzg.srs",
   onnx: "network.onnx",
   compiledCircuit: "network.compiled",
+  /** The compiled Solidity verifier (step E): optional, for verify --evm. */
+  verifier: "verifier.bin",
 } as const;
 
 export type EzklRole = keyof typeof EZKL_FILE_NAMES;
