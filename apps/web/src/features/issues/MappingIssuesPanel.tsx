@@ -104,11 +104,11 @@ function IssueItem({
 
   return (
     <details
-      className={`rounded-lg border p-2 text-xs ${selected ? "border-accent" : "border-line"}`}
+      className={`rounded-lg border bg-surface-raised p-2.5 text-xs shadow-xs ${selected ? "border-accent" : "border-line"}`}
     >
       <summary className="cursor-pointer">
         {/* Kind as a word, not only a colour. */}
-        <span className="font-mono font-semibold uppercase">
+        <span className="rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold tracking-wide text-fg-muted uppercase">
           {KIND_LABEL[issue.kind]}
         </span>{" "}
         <span className="font-semibold">{issue.title}</span>

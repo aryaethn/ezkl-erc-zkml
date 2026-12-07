@@ -8,13 +8,34 @@ import {
 import { DropZone } from "../intake/DropZone";
 import { readArtifacts, type RequiredFiles } from "../intake/readArtifacts";
 import { useWorkbench } from "../workbench/workbenchContext";
+import { ArrowRight, FileJson, Columns4, Upload } from "lucide-react";
 import { Button } from "../../shared/ui/Button";
+import { buttonClass } from "../../shared/ui/buttonStyles";
+import { Card } from "../../shared/ui/Card";
 import { StatusBadge } from "../../shared/ui/StatusBadge";
 
 const size = (file: File) =>
   file.size > 1024 * 1024
     ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
     : `${Math.ceil(file.size / 1024)} KB`;
+
+const STEPS = [
+  {
+    icon: Upload,
+    title: "Load a proof",
+    text: "Drop your EZKL files or open the bundled example. EZKL's own verifier checks the proof in a background thread.",
+  },
+  {
+    icon: Columns4,
+    title: "See it in four standards",
+    text: "Every call ABI-encoded, every hash derived, every disagreement shown with spec quotes. Edit a value and all four update.",
+  },
+  {
+    icon: FileJson,
+    title: "Export vectors",
+    text: "Download a conformance pack of valid and invalid cases with expected outputs, to test other implementations against.",
+  },
+];
 
 export function HomeScreen() {
   const { dispatch } = useWorkbench();
@@ -66,22 +87,78 @@ export function HomeScreen() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <section className="space-y-2">
-        <h1 tabIndex={-1} className="text-2xl font-semibold">
-          Home
-        </h1>
-        <p className="text-fg-muted">
-          Check one EZKL proof against ERC-7992, ERC-8274, ERC-8004 and
-          ERC-8183. Your files are read in this browser and never uploaded.
+    <div className="mx-auto max-w-5xl space-y-12 py-6">
+      {/* Introduction: what this is, in one heading and one paragraph. */}
+      <section className="space-y-4">
+        <p className="font-mono text-xs tracking-wide text-accent uppercase">
+          Verifiable inference interop kit
         </p>
-        <Button onClick={loadExample}>Open the bundled example</Button>
+        <h1
+          tabIndex={-1}
+          className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl"
+        >
+          Check one zkML proof against four ERCs
+        </h1>
+        <p className="max-w-2xl text-lg text-fg-muted">
+          See exactly what an EZKL proof becomes in ERC-7992, ERC-8274, ERC-8004
+          and ERC-8183: the calldata, the hashes, and every place the standards
+          disagree. Everything runs in your browser; your files are never
+          uploaded.
+        </p>
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <Button variant="primary" onClick={loadExample}>
+            Open the bundled example
+            <ArrowRight aria-hidden size={16} />
+          </Button>
+          {/* A link, not a button: it moves you to another place on the page. */}
+          <a href="#your-files" className={buttonClass("secondary")}>
+            <Upload aria-hidden size={16} />
+            Use your own proof
+          </a>
+        </div>
       </section>
 
-      <section aria-labelledby="your-files" className="space-y-4">
-        <h2 id="your-files" className="text-lg font-semibold">
-          Your proof
+      {/* How it works: an ordered list, because the steps have an order. */}
+      <section aria-labelledby="how-heading" className="space-y-4">
+        <h2 id="how-heading" className="text-lg font-semibold">
+          How it works
         </h2>
+        <ol className="grid gap-4 md:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title}>
+              <Card className="h-full space-y-2 p-4">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="grid size-7 place-items-center rounded-full bg-accent/10 font-mono text-sm font-semibold text-accent"
+                  >
+                    {index + 1}
+                  </span>
+                  <step.icon aria-hidden size={18} className="text-fg-muted" />
+                </div>
+                <h3 className="font-semibold">{step.title}</h3>
+                <p className="text-sm text-fg-muted">{step.text}</p>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <Card
+        as="section"
+        aria-labelledby="your-files-heading"
+        className="scroll-mt-4 space-y-4 p-6"
+        id="your-files"
+      >
+        <div className="space-y-1">
+          <h2 id="your-files-heading" className="text-lg font-semibold">
+            Your proof
+          </h2>
+          <p className="text-sm text-fg-muted">
+            Drop the files EZKL wrote. The four required ones are enough to
+            verify; the model and compiled circuit add their hashes.
+          </p>
+        </div>
         <DropZone onFiles={addFiles} />
 
         {/* The checklist: what is here, what is missing, and why each file matters. */}
@@ -155,7 +232,7 @@ export function HomeScreen() {
             Could not load these files: {error}
           </p>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

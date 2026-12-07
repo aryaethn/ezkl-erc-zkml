@@ -16,6 +16,7 @@ import { useWorkbench } from "../workbench/workbenchContext";
 import { parseDraft, type DraftState } from "../workbench/workbenchDraft";
 import { Download } from "lucide-react";
 import { Button } from "../../shared/ui/Button";
+import { Card } from "../../shared/ui/Card";
 import { StatusBadge } from "../../shared/ui/StatusBadge";
 
 const STANDARDS = Object.keys(SPEC_PINS) as StandardId[];
@@ -149,7 +150,11 @@ export function VectorsScreen() {
         </p>
       </div>
 
-      <section aria-labelledby="generate-heading" className="space-y-2">
+      <Card
+        as="section"
+        aria-labelledby="generate-heading"
+        className="max-w-3xl space-y-3 p-4"
+      >
         <h2 id="generate-heading" className="text-lg font-semibold">
           Generate
         </h2>
@@ -183,7 +188,7 @@ export function VectorsScreen() {
               ? `Could not build the pack: ${progress.message}`
               : ""}
         </p>
-      </section>
+      </Card>
 
       {generatedPack && (
         <section aria-labelledby="pack-heading" className="space-y-3">
@@ -208,26 +213,26 @@ export function VectorsScreen() {
           {/* A real table: rows and columns ARE the data here. <caption>,
               <th scope> let screen readers announce "ERC-8274, column" with
               each cell. */}
-          <div className="overflow-x-auto">
+          <Card className="overflow-x-auto p-0">
             <table className="w-full border-collapse text-left text-xs">
-              <caption className="mb-2 text-left text-sm text-fg-muted">
+              <caption className="border-b border-line p-3 text-left text-sm text-fg-muted">
                 Expected outcome of each case in each standard. Failures are
                 expected: each invalid case must fail for its own reason.
               </caption>
               <thead>
-                <tr className="border-b border-line">
-                  <th scope="col" className="p-2">
+                <tr className="border-b border-line bg-surface-sunken text-fg-muted">
+                  <th scope="col" className="p-3">
                     Case
                   </th>
-                  <th scope="col" className="p-2">
+                  <th scope="col" className="p-3">
                     Verification
                   </th>
                   {STANDARDS.map((standard) => (
-                    <th key={standard} scope="col" className="p-2">
+                    <th key={standard} scope="col" className="p-3">
                       {SPEC_PINS[standard].title.split(":")[0]}
                     </th>
                   ))}
-                  <th scope="col" className="p-2">
+                  <th scope="col" className="p-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -236,9 +241,9 @@ export function VectorsScreen() {
                 {generatedPack.pack.cases.map((vectorCase) => (
                   <tr
                     key={vectorCase.id}
-                    className="border-b border-line align-top"
+                    className="border-b border-line align-top last:border-b-0 hover:bg-surface-sunken/60"
                   >
-                    <th scope="row" className="p-2 font-normal">
+                    <th scope="row" className="p-3 font-normal">
                       <span className="block font-semibold">
                         {vectorCase.title}
                       </span>
@@ -246,19 +251,19 @@ export function VectorsScreen() {
                         {vectorCase.description}
                       </span>
                     </th>
-                    <td className="p-2">
+                    <td className="p-3">
                       {vectorCase.verification
                         ? `proof ${vectorCase.verification.proofValid ? "valid" : "rejected"}, vk ${vectorCase.verification.vkMatches ? "matches" : "differs"}`
                         : "could not check"}
                     </td>
                     {STANDARDS.map((standard) => (
-                      <td key={standard} className="p-2">
+                      <td key={standard} className="p-3">
                         <OutcomeCell
                           outcome={vectorCase.expected[standard].outcome}
                         />
                       </td>
                     ))}
-                    <td className="p-2">
+                    <td className="p-3">
                       <Button
                         size="sm"
                         onClick={() => openInWorkbench(vectorCase)}
@@ -275,7 +280,7 @@ export function VectorsScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Card>
         </section>
       )}
     </div>

@@ -42,7 +42,7 @@ test("reload, Back and Forward keep the right screen", async ({ page }) => {
   await page.goBack();
   await expect(h1(page)).toHaveText("Workbench");
   await page.goBack();
-  await expect(h1(page)).toHaveText("Home");
+  await expect(h1(page)).toHaveText("Check one zkML proof against four ERCs");
   await page.goForward();
   await expect(h1(page)).toHaveText("Workbench");
 });

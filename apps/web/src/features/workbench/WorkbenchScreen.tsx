@@ -19,6 +19,7 @@ import { useWorkbench } from "./workbenchContext";
 import { parseDraft } from "./workbenchDraft";
 import { RotateCcw } from "lucide-react";
 import { Button } from "../../shared/ui/Button";
+import { StatusBadge } from "../../shared/ui/StatusBadge";
 
 export function WorkbenchScreen() {
   // The draft lives in WorkbenchProvider (shared with Home). Everything below
@@ -166,23 +167,29 @@ export function WorkbenchScreen() {
           )}
         </section>
 
-        <section aria-labelledby="issues-heading" className="space-y-3">
+        {/* Sticky on wide screens: it stays in view while the columns
+            scroll, so "Show in columns" outlines appear next to the issue
+            (decision B5). self-start: a grid item stretches to the row's
+            height by default, and a full-height item has nowhere to stick. */}
+        <section
+          aria-labelledby="issues-heading"
+          className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+        >
           <h2 id="issues-heading" className="text-lg font-semibold">
             Issues
           </h2>
           {/* role="status": a live region. Screen readers announce changes to
               its text without moving focus. */}
-          <p
-            role="status"
-            className={
-              parsed.errorCount || problems.length ? "text-fail" : "text-pass"
-            }
-          >
-            {parsed.errorCount
-              ? `${parsed.errorCount} invalid field${parsed.errorCount === 1 ? "" : "s"}`
-              : problems.length
-                ? `${problems.length} failing check${problems.length === 1 ? "" : "s"}`
-                : "All four standards pass"}
+          <p role="status">
+            <StatusBadge
+              status={parsed.errorCount || problems.length ? "fail" : "pass"}
+            >
+              {parsed.errorCount
+                ? `${parsed.errorCount} invalid field${parsed.errorCount === 1 ? "" : "s"}`
+                : problems.length
+                  ? `${problems.length} failing check${problems.length === 1 ? "" : "s"}`
+                  : "All four standards pass"}
+            </StatusBadge>
           </p>
           <ul className="space-y-2 text-sm">
             {problems.map((problem) => (

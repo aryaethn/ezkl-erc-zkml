@@ -10,8 +10,9 @@ import {
   verifyStatus,
 } from "./helpers";
 
+// The "Your proof" region (a <section> named by its heading), then its list.
 const checklist = (page: Page) =>
-  page.locator('section[aria-labelledby="your-files"] ul li');
+  page.getByRole("region", { name: "Your proof" }).getByRole("listitem");
 const loadButton = (page: Page) =>
   page.getByRole("button", { name: "Load into the Workbench" });
 const chooseFiles = (page: Page, files: ReturnType<typeof exampleFile>[]) =>
