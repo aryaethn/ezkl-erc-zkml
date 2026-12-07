@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Verifies** an EZKL proof in the browser (EZKL's WASM verifier in a Web Worker) or from the command line.
+- **Verifies** an EZKL proof twice: with EZKL's WASM verifier, and with the Solidity verifier EZKL generates for chains, run in an EVM inside your browser (gas used, contract size, and whether the two agree). The same checks run from the command line.
 - **Maps** it to all four standards, each pinned to an exact revision of its draft:
 
   | Standard                      | What it covers                                 | Calls built                               |
@@ -29,7 +29,7 @@ From a clone, with Node 26 and pnpm 9:
 
 ```sh
 pnpm install
-pnpm ezkl-erc-zkml verify examples/tiny-linear/artifacts
+pnpm ezkl-erc-zkml verify examples/tiny-linear/artifacts --evm
 pnpm ezkl-erc-zkml calldata examples/tiny-linear/artifacts --json
 pnpm ezkl-erc-zkml vectors <ezkl-output-dir> -o my.vectors.json
 pnpm ezkl-erc-zkml check vectors/tiny-linear.vectors.json
@@ -42,6 +42,8 @@ Exit codes: `0` success, `1` the check failed, `2` wrong usage or unusable input
 ## Requirements on the proof
 
 The kit binds each proof to its input and model, so the EZKL circuit needs `input_visibility = "hashed"`, `output_visibility = "public"` and `param_visibility = "fixed"`. [`examples/tiny-linear/make_proof.py`](examples/tiny-linear/make_proof.py) builds the bundled example this way. Verification uses EZKL 22.0.1.
+
+For the EVM check, add EZKL's compiled Solidity verifier as `verifier.bin` (hex, or a Foundry / solc JSON build). [`examples/tiny-linear/make_evm_verifier.py`](examples/tiny-linear/make_evm_verifier.py) generates and compiles the example's: its `verifyProof` costs 572,515 gas, and the contract (18,320 bytes) fits under Ethereum's 24,576-byte limit.
 
 ## Repository
 
@@ -68,4 +70,4 @@ Every push to `main` runs these checks in GitHub Actions and deploys the site wh
 
 All four standards are drafts, so the mappings are proposals to confirm with their authors, not settled facts. Each one cites the spec text it comes from.
 
-Next: an in-browser EVM run of EZKL's generated Solidity verifier, compared with the WASM result.
+Next: running the four standards' own calls against reference contracts in the same in-browser EVM.

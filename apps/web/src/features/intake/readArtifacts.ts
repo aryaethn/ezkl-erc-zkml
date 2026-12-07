@@ -70,6 +70,8 @@ export async function readArtifacts(files: RequiredFiles) {
     vk: URL.createObjectURL(files.vk),
     settings: URL.createObjectURL(files.settings),
     srs: URL.createObjectURL(files.srs),
+    // Optional (step E): without it, the Verify screen runs WASM only.
+    ...(files.verifier && { verifier: URL.createObjectURL(files.verifier) }),
   };
   const source: DraftSource = {
     kind: "files",

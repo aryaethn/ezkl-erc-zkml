@@ -1,5 +1,5 @@
-// The six EZKL files the kit understands, recognised by EZKL's default file
-// names (decision K1). Files with other names get assigned by hand.
+// The EZKL files the kit understands, recognised by their default file names
+// (decision K1). Files with other names get assigned by hand.
 
 export const ARTIFACT_ROLES = [
   {
@@ -37,6 +37,13 @@ export const ARTIFACT_ROLES = [
     fileName: "network.compiled",
     required: false,
     purpose: "compiled circuit (gives circuitHash)",
+  },
+  {
+    role: "verifier",
+    fileName: "verifier.bin",
+    required: false,
+    purpose:
+      "compiled Solidity verifier: hex, or Foundry / solc JSON (for the EVM check)",
   },
 ] as const;
 

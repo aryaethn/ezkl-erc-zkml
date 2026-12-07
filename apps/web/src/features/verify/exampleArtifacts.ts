@@ -7,9 +7,12 @@ import type { ArtifactUrls } from "./protocol";
 import vkUrl from "../../../../../examples/tiny-linear/artifacts/vk.key?url";
 import settingsUrl from "../../../../../examples/tiny-linear/artifacts/settings.json?url";
 import srsUrl from "../../../../../examples/tiny-linear/artifacts/kzg.srs?url";
+// EZKL's Solidity verifier for it (step E; make_evm_verifier.py).
+import verifierUrl from "../../../../../examples/tiny-linear/artifacts/verifier.bin?url";
 
 export const EXAMPLE_ARTIFACTS: ArtifactUrls = {
   vk: vkUrl,
   settings: settingsUrl,
   srs: srsUrl,
+  verifier: verifierUrl,
 };

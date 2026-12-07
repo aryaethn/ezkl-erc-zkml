@@ -1,7 +1,20 @@
 import type { FromWorker, ToWorker } from "./protocol";
 
 export type VerifyResult = Extract<FromWorker, { type: "result" }>;
-export type VerifyRequest = Omit<ToWorker, "type" | "id">;
+export type EvmVerifyResult = Extract<FromWorker, { type: "evm-result" }>;
+/** What the caller gives: the message without the two fields the client adds. */
+type RequestOf<T extends ToWorker["type"]> = Omit<
+  Extract<ToWorker, { type: T }>,
+  "type" | "id"
+>;
+export type VerifyRequest = RequestOf<"verify">;
+export type EvmVerifyRequest = RequestOf<"evm-verify">;
+type Reply = Exclude<FromWorker, { type: "error" }>;
+
+/** Omit for each member of a union separately (plain Omit merges them). */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never;
 
 /** Thrown to waiting callers when verification is cancelled. */
 export class VerificationCancelled extends Error {
@@ -17,7 +30,7 @@ class VerifierClient {
   private nextId = 1;
   private pending = new Map<
     number,
-    { resolve: (r: VerifyResult) => void; reject: (e: Error) => void }
+    { resolve: (r: Reply) => void; reject: (e: Error) => void }
   >();
 
   private start(): Worker {
@@ -31,8 +44,8 @@ class VerifierClient {
       const waiting = this.pending.get(data.id);
       if (!waiting) return; // cancelled meanwhile
       this.pending.delete(data.id);
-      if (data.type === "result") waiting.resolve(data);
-      else waiting.reject(new Error(data.message));
+      if (data.type === "error") waiting.reject(new Error(data.message));
+      else waiting.resolve(data);
     };
     worker.onerror = (event) => {
       // Ignore errors from a worker we already stopped. (WebKit fires one when a
@@ -48,16 +61,26 @@ class VerifierClient {
     return worker;
   }
 
+  /** EZKL's WASM verifier. */
   verify(request: VerifyRequest): Promise<VerifyResult> {
+    return this.send({ type: "verify", ...request }) as Promise<VerifyResult>;
+  }
+
+  /** EZKL's Solidity verifier in an in-memory EVM (step E). */
+  evmVerify(request: EvmVerifyRequest): Promise<EvmVerifyResult> {
+    return this.send({
+      type: "evm-verify",
+      ...request,
+    }) as Promise<EvmVerifyResult>;
+  }
+
+  /** Posts a message with a fresh id; the reply with that id settles it. */
+  private send(message: DistributiveOmit<ToWorker, "id">): Promise<Reply> {
     this.worker ??= this.start(); // one long-lived worker (decision W2)
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker!.postMessage({
-        type: "verify",
-        id,
-        ...request,
-      } satisfies ToWorker);
+      this.worker!.postMessage({ ...message, id } as ToWorker);
     });
   }
 

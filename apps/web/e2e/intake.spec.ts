@@ -30,6 +30,7 @@ test("empty Home lists what is missing", async ({ page }) => {
     "MISSING",
     "OPTIONAL",
     "OPTIONAL",
+    "OPTIONAL", // verifier.bin (step E)
   ]);
   await expect(loadButton(page)).toBeDisabled();
 });
@@ -59,6 +60,7 @@ test("drag and drop all six files, load, and verify", async ({ page }) => {
     "OK",
     "OK",
     "OK",
+    "OPTIONAL", // no verifier.bin dropped: the EVM check is skipped
   ]);
   await loadButton(page).click();
   await expect(page).toHaveURL("/workbench");

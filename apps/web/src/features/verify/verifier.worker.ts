@@ -2,8 +2,11 @@
 // page (the spike froze it for up to 380 ms). No DOM here, no React.
 
 import { vkMatchesHash } from "@ezkl-erc-zkml/adapters";
+import { evmVerify, parseVerifierBytecode } from "@ezkl-erc-zkml/adapters/evm";
 import init, { verify } from "@ezkljs/engine/web/ezkl.js";
 import type { FromWorker, ToWorker } from "./protocol";
+
+type Request<T extends ToWorker["type"]> = Extract<ToWorker, { type: T }>;
 
 // `self` is the worker's global scope. The app's TypeScript config describes a
 // window, not a worker, so we name the two members we use.
@@ -35,42 +38,81 @@ function fetchBytes(url: string): Promise<Uint8ClampedArray> {
   return bytes;
 }
 
+// The verifier file is text (hex or JSON), fetched once per URL.
+const textCache = new Map<string, Promise<string>>();
+function fetchText(url: string): Promise<string> {
+  let text = textCache.get(url);
+  if (!text) {
+    text = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+      return response.text();
+    });
+    textCache.set(url, text);
+  }
+  return text;
+}
+
+async function verifyWithWasm(request: Request<"verify">): Promise<FromWorker> {
+  const initMs = await ready;
+  const [vk, settings, srs] = await Promise.all([
+    fetchBytes(request.artifacts.vk),
+    fetchBytes(request.artifacts.settings),
+    fetchBytes(request.artifacts.srs),
+  ]);
+  const proof = new Uint8ClampedArray(
+    new TextEncoder().encode(JSON.stringify(request.proofJson)),
+  );
+
+  const t0 = performance.now();
+  let proofValid: boolean;
+  let reason: string | undefined;
+  try {
+    proofValid = verify(proof, vk, settings, srs);
+  } catch (error) {
+    // The engine REJECTS by throwing "...Verification failed: <why>" (spike
+    // finding 3). Any other throw means it could not check at all: like
+    // ERC-8274, we keep "rejected" and "could not check" apart.
+    if (!message(error).includes("Verification failed")) throw error;
+    proofValid = false;
+    reason = message(error).replace(/^.*Verification failed: /, "");
+  }
+  const verifyMs = performance.now() - t0;
+
+  const result: FromWorker = {
+    type: "result",
+    id: request.id,
+    proofValid,
+    vkMatches: vkMatchesHash(new Uint8Array(vk.buffer), request.vkHash),
+    reason,
+    timings: { initMs: initReported ? 0 : initMs, verifyMs },
+  };
+  initReported = true;
+  return result;
+}
+
+// Step E: the Solidity verifier in an in-memory EVM. No WASM needed, so it
+// does not wait for the engine to start.
+async function verifyWithEvm(
+  request: Request<"evm-verify">,
+): Promise<FromWorker> {
+  const bytecode = parseVerifierBytecode(await fetchText(request.verifierUrl));
+  const t0 = performance.now();
+  const result = await evmVerify(bytecode, request.proof);
+  return {
+    type: "evm-result",
+    id: request.id,
+    ...result,
+    timings: { verifyMs: performance.now() - t0 },
+  };
+}
+
 worker.onmessage = async ({ data: request }) => {
   try {
-    const initMs = await ready;
-    const [vk, settings, srs] = await Promise.all([
-      fetchBytes(request.artifacts.vk),
-      fetchBytes(request.artifacts.settings),
-      fetchBytes(request.artifacts.srs),
-    ]);
-    const proof = new Uint8ClampedArray(
-      new TextEncoder().encode(JSON.stringify(request.proofJson)),
+    worker.postMessage(
+      request.type === "evm-verify"
+        ? await verifyWithEvm(request)
+        : await verifyWithWasm(request),
     );
-
-    const t0 = performance.now();
-    let proofValid: boolean;
-    let reason: string | undefined;
-    try {
-      proofValid = verify(proof, vk, settings, srs);
-    } catch (error) {
-      // The engine REJECTS by throwing "...Verification failed: <why>" (spike
-      // finding 3). Any other throw means it could not check at all: like
-      // ERC-8274, we keep "rejected" and "could not check" apart.
-      if (!message(error).includes("Verification failed")) throw error;
-      proofValid = false;
-      reason = message(error).replace(/^.*Verification failed: /, "");
-    }
-    const verifyMs = performance.now() - t0;
-
-    worker.postMessage({
-      type: "result",
-      id: request.id,
-      proofValid,
-      vkMatches: vkMatchesHash(new Uint8Array(vk.buffer), request.vkHash),
-      reason,
-      timings: { initMs: initReported ? 0 : initMs, verifyMs },
-    });
-    initReported = true;
   } catch (error) {
     worker.postMessage({
       type: "error",

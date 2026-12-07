@@ -27,17 +27,17 @@ Always pass `--json` when you read the output yourself. Run commands from the re
 
 ## Commands
 
-| Command                   | Input                             | Output                                                                       |
-| ------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| `envelope <dir>`          | EZKL files                        | The proof envelope: model commitment, inference claim, evidence              |
-| `verify <dir>`            | EZKL files, including `kzg.srs`   | EZKL verification plus the ERC-7992 checks                                   |
-| `calldata <dir>`          | EZKL files, optional `--scenario` | Every standard's calls (address, signature, arguments, calldata) and outcome |
-| `vectors <dir> [-o file]` | EZKL files                        | A conformance pack: 8 valid and invalid cases with expected outputs          |
-| `check <pack.json>`       | A vector pack                     | Which cases still match the kit, and the exact differing values              |
+| Command                   | Input                             | Output                                                                                                                                           |
+| ------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `envelope <dir>`          | EZKL files                        | The proof envelope: model commitment, inference claim, evidence                                                                                  |
+| `verify <dir> [--evm]`    | EZKL files, including `kzg.srs`   | EZKL verification plus the ERC-7992 checks; with `--evm`, also EZKL's Solidity verifier in an in-memory EVM (gas used, contract size, agreement) |
+| `calldata <dir>`          | EZKL files, optional `--scenario` | Every standard's calls (address, signature, arguments, calldata) and outcome                                                                     |
+| `vectors <dir> [-o file]` | EZKL files                        | A conformance pack: 8 valid and invalid cases with expected outputs                                                                              |
+| `check <pack.json>`       | A vector pack                     | Which cases still match the kit, and the exact differing values                                                                                  |
 
 **Exit codes:** `0` success, `1` the check failed (invalid proof, failed binding, pack differs), `2` wrong usage or unusable input. A `1` is a finding to report; a `2` means fix the command or the files.
 
-**EZKL files** in `<dir>`, by their default names: `proof.json`, `settings.json`, `vk.key`, `kzg.srs` (needed to verify), `network.onnx` (gives modelHash), `network.compiled` (gives circuitHash). Other names: `--proof`, `--settings`, `--vk`, `--srs`, `--onnx`, `--compiled`. Without the model files, pass `--model-hash` and `--circuit-hash`.
+**EZKL files** in `<dir>`, by their default names: `proof.json`, `settings.json`, `vk.key`, `kzg.srs` (needed to verify), `network.onnx` (gives modelHash), `network.compiled` (gives circuitHash), `verifier.bin` (EZKL's compiled Solidity verifier, for `--evm`: hex or a Foundry / solc JSON build; see `examples/tiny-linear/make_evm_verifier.py`). Other names: `--proof`, `--settings`, `--vk`, `--srs`, `--onnx`, `--compiled`, `--verifier`. Without the model files, pass `--model-hash` and `--circuit-hash`.
 
 **Claims:** `--model-id` (the registry's uint256 id, default `1`), `--uri` (default `urn:example:model`), and `--nonce` (bytes32). Without `--nonce`, a random nonce is used and reported: pass the same nonce again to reproduce the same envelope.
 
@@ -57,7 +57,7 @@ Prove the way that script does. The kit verifies with EZKL 22.0.1 (Node and brow
 
 ### Make an agent's output verifiable under ERC-8004
 
-1. Produce the EZKL proof as above, then check it: `pnpm ezkl-erc-zkml verify <dir> --json`. Stop and report if the exit code is not `0`.
+1. Produce the EZKL proof as above, then check it: `pnpm ezkl-erc-zkml verify <dir> --json` (add `--evm` when a `verifier.bin` exists: it also reports the on-chain gas cost and whether the verifier fits under the 24,576-byte contract limit). Stop and report if the exit code is not `0`.
 2. Write a scenario file with the user's real values: CAIP-2 `chain`, the contract addresses, the ERC-8004 `agentId`, the `validator`, `requestURI` and `responseURI`. Start from the `scenario` object in `calldata <dir> --json` output (the kit's example values) and replace every value. Never invent addresses: ask for them. Set `modelDeprecated` to `false` unless the registry says otherwise.
 3. `pnpm ezkl-erc-zkml calldata <dir> --scenario scenario.json --nonce <bytes32> --json`
 4. From `standards.erc8004`, the agent's owner sends `validationRequest`, and the validator sends `validationResponse` (response `100` when verified, tag `zk/ezkl`). Publish the request and response documents (the `request document` and `response document` records) at the two URIs: their keccak256 hashes are `requestHash` and `responseHash`.
@@ -72,16 +72,17 @@ Build the reference pack once, or use `vectors/tiny-linear.vectors.json`. Then `
 
 ### Explain a failure
 
-| Revert or result                               | Meaning                                                                   | Usual cause                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `OutputMismatch()`                             | The claimed output is not the proof's public outputs                      | Output edited, or ABI-encoded differently              |
-| `InputCommitmentMismatch()`                    | inputCommitment does not follow from the proof's input hash and the nonce | Wrong nonce (e.g. a replay with a new nonce)           |
-| `ModelMismatch()`                              | The verifying key does not hash to the registered vkHash                  | Wrong `vk.key`, or a different model version           |
-| `InvalidProof()`                               | EZKL rejected the proof                                                   | Tampered proof, or proof and key from different setups |
-| `UnsupportedProofSystem(bytes4)`               | proofSystemId is not `ezkl-halo2-kzg-bn254-v1`                            | Wrong proofSystemId in the commitment                  |
-| `VerificationRefused_ModelDeprecated(uint256)` | The registry marks the model deprecated                                   | `modelDeprecated: true` in the scenario                |
-| ERC-8274 `reverts`                             | ERC-7992 could not verify, so `verify()` reverts with no digest           | Any of the last three rows, or an undecodable proof    |
-| ERC-8274 `invalid`                             | ERC-7992 gave a verdict error, so `verify()` returns false                | Any of the first four rows                             |
+| Revert or result                               | Meaning                                                                    | Usual cause                                                                                  |
+| ---------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `OutputMismatch()`                             | The claimed output is not the proof's public outputs                       | Output edited, or ABI-encoded differently                                                    |
+| `InputCommitmentMismatch()`                    | inputCommitment does not follow from the proof's input hash and the nonce  | Wrong nonce (e.g. a replay with a new nonce)                                                 |
+| `ModelMismatch()`                              | The verifying key does not hash to the registered vkHash                   | Wrong `vk.key`, or a different model version                                                 |
+| `InvalidProof()`                               | EZKL rejected the proof                                                    | Tampered proof, or proof and key from different setups                                       |
+| `UnsupportedProofSystem(bytes4)`               | proofSystemId is not `ezkl-halo2-kzg-bn254-v1`                             | Wrong proofSystemId in the commitment                                                        |
+| `VerificationRefused_ModelDeprecated(uint256)` | The registry marks the model deprecated                                    | `modelDeprecated: true` in the scenario                                                      |
+| ERC-8274 `reverts`                             | ERC-7992 could not verify, so `verify()` reverts with no digest            | Any of the last three rows, or an undecodable proof                                          |
+| ERC-8274 `invalid`                             | ERC-7992 gave a verdict error, so `verify()` returns false                 | Any of the first four rows                                                                   |
+| `verifiersAgree: false` (`verify --evm`)       | EZKL's WASM verifier and its Solidity verifier judge the proof differently | A verifier built from another verifying key, or a bug in one of them: report it as a finding |
 
 ## Mapping choices
 

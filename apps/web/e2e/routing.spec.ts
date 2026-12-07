@@ -13,6 +13,7 @@ test("nav links change URL, title, active link, and focus the new heading", asyn
 
   for (const [name, path] of [
     ["Workbench", "/workbench"],
+    ["Verify", "/verify"],
     ["Vectors", "/vectors"],
     ["Specs", "/specs"],
   ]) {

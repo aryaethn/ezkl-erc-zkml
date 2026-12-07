@@ -28,14 +28,11 @@ test("Specs lists the four pinned revisions with their links", async ({
   );
 });
 
-test("the Verify screen is gone (B4): /verify is not found", async ({
+test("the menu lists the five screens (Verify is back in step E)", async ({
   page,
 }) => {
-  await page.goto("/verify");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Page not found",
-  );
+  await page.goto("/specs");
   await expect(
     page.getByRole("navigation", { name: "Main" }).getByRole("link"),
-  ).toHaveText(["Home", "Workbench", "Vectors", "Specs"]);
+  ).toHaveText(["Home", "Workbench", "Verify", "Vectors", "Specs"]);
 });
