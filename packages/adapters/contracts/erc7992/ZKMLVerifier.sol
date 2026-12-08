@@ -28,21 +28,43 @@ interface IHalo2Verifier {
 //    the first failure, and so the revert, is the same.
 // 4. Model binding: vkHash -> the Halo2 verifier contract holding that key,
 //    set at initialize. A vkHash with no verifier is ModelMismatch.
+// 5. InvalidProof only for a check that completed. EZKL's verifier rejects a
+//    proof by reverting with no data, and running out of gas also reverts
+//    with no data. ERC-8274 says a caller must not read a revert as a
+//    rejection ("Incomplete checks"), and its bridge turns InvalidProof into
+//    false. So, as in ERC-8274's SP1ProofVerifier example, the Halo2 call gets
+//    a fixed gas budget: an empty revert is InvalidProof only when more than
+//    1/16 of the budget is left, as after a completed check; otherwise, or
+//    when the budget cannot be given at all, it is VerificationIncomplete()
+//    (a kit error: ERC-7992 has none for a check that could not finish).
 contract ZKMLVerifier is IERCZKMLVerifier {
     /// bytes4(keccak256("ezkl-halo2-kzg-bn254-v1")): the kit's D1.
     bytes4 public constant EZKL_PROOF_SYSTEM = 0xe7c18c5f;
     uint256 private constant BN254_FIELD_MODULUS =
         21888242871839275222246405745257275088548364400416034343698204186575808495617;
 
+    /// The check did not complete: the proof was neither accepted nor rejected.
+    error VerificationIncomplete();
+
+    /// Covers the call itself (cold account access, the instructions around it).
+    uint256 private constant CALL_GAS_MARGIN = 10_000;
+
     address public override registry;
     mapping(bytes32 => address) public verifierForVk;
+    /// Gas for one check by that verifier: at least 10% over its cost, so a
+    /// real rejection leaves more than 1/16 of it unspent.
+    mapping(bytes32 => uint256) public gasBudgetForVk;
 
-    function initialize(address registry_, bytes32 vkHash, address halo2Verifier)
-        external
-    {
+    function initialize(
+        address registry_,
+        bytes32 vkHash,
+        address halo2Verifier,
+        uint256 gasBudget
+    ) external {
         require(registry == address(0), "initialized");
         registry = registry_;
         verifierForVk[vkHash] = halo2Verifier;
+        gasBudgetForVk[vkHash] = gasBudget;
     }
 
     function verifyInference(
@@ -77,16 +99,33 @@ contract ZKMLVerifier is IERCZKMLVerifier {
         // 6. model-binding: the verifier that holds this model's key
         address halo2 = verifierForVk[cm.vkHash];
         if (halo2 == address(0)) revert ModelMismatch();
-        // 7. proof-verified
-        bool ok;
-        try IHalo2Verifier(halo2).verifyProof(zkProof, instances) returns (bool result) {
-            ok = result;
-        } catch {
-            ok = false; // EZKL's verifier reverts on an invalid proof
-        }
-        if (!ok) revert InvalidProof();
+        // 7. proof-verified, within the verifier's gas budget (change 5)
+        _checkProof(halo2, gasBudgetForVk[cm.vkHash], zkProof, instances);
 
         emit InferenceVerified(modelId, inputCommitment, output, msg.sender);
+    }
+
+    /// Step 7 on its own (it also keeps verifyInference's stack small).
+    function _checkProof(
+        address halo2,
+        uint256 budget,
+        bytes memory zkProof,
+        uint256[] memory instances
+    ) private {
+        // A call forwards at most 63/64 of the remaining gas (EIP-150).
+        if (gasleft() < budget * 64 / 63 + CALL_GAS_MARGIN)
+            revert VerificationIncomplete();
+        uint256 gasBefore = gasleft();
+        try IHalo2Verifier(halo2).verifyProof{gas: budget}(zkProof, instances)
+            returns (bool result)
+        {
+            if (!result) revert InvalidProof();
+        } catch (bytes memory reason) {
+            if (reason.length > 0)
+                assembly { revert(add(reason, 32), mload(reason)) }
+            if (gasBefore - gasleft() < budget - budget / 16) revert InvalidProof();
+            revert VerificationIncomplete();
+        }
     }
 
     function proofSystemOf(uint256 modelId) external view override returns (bytes4) {

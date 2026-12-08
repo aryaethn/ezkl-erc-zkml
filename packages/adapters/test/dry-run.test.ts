@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import type { Hex } from "viem";
+import { toFunctionSelector, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { allMatch, dryRun } from "../src/dryRun.ts";
+import { allMatch, dryRun, type DryRun } from "../src/dryRun.ts";
 import type { VectorPack } from "../src/index.ts";
 import { VECTOR_PACK_FILE } from "../scripts/make-vectors.ts";
 
@@ -137,5 +137,77 @@ describe("dry run details", () => {
     });
     expect(run.erc8274.status).toBe("not-simulated");
     expect(run.erc7992.status).toBe("ran");
+  });
+});
+
+// ERC-8274, "Incomplete checks": a check that could not finish must revert,
+// never read as a rejection. EZKL's verifier rejects by reverting with no
+// data, exactly like running out of gas, so the ERC-7992 reference verifier
+// gives it a gas budget and tells the two apart by the gas left over.
+describe("a check that cannot finish is not a rejection", () => {
+  const valid = pack.cases.find((c) => c.id === "valid")!;
+  const tampered = pack.cases.find((c) => c.id === "tampered-proof")!;
+  const INCOMPLETE = toFunctionSelector("VerificationIncomplete()");
+  const EZKL_COST = 572_515n; // the example's verifyProof (evm.test.ts)
+
+  const verifyCalls = (run: DryRun) => {
+    const a = run.erc7992;
+    const b = run.erc8274;
+    if (a.status !== "ran" || b.status !== "ran") throw new Error("not run");
+    return {
+      verifyInference: a.calls.find((c) =>
+        c.signature.startsWith("verifyInference"),
+      )!.execution,
+      proofVerifier: b.calls.find(
+        (c) => c.signature === "verify(bytes32,bytes32,bytes,bytes)",
+      )!.execution,
+    };
+  };
+
+  it.each([
+    ["the verifier runs out of its budget", 300_000n],
+    ["the budget is more than the call has", 40_000_000n],
+  ])("%s: VerificationIncomplete, and ERC-8274 reverts", async (_, budget) => {
+    const run = await dryRun({
+      envelope: valid.envelope,
+      scenario: valid.scenario,
+      verification: { proofValid: true, vkMatches: true },
+      halo2Bytecode,
+      halo2GasBudget: budget,
+    });
+    const { verifyInference, proofVerifier } = verifyCalls(run);
+    expect(verifyInference).toMatchObject({ kind: "revert", data: INCOMPLETE });
+    // Re-raised unchanged by the bridge: not `false`.
+    expect(proofVerifier).toMatchObject({ kind: "revert", data: INCOMPLETE });
+  });
+
+  it("a real rejection is still InvalidProof with a budget only 10% over the cost", async () => {
+    const run = await dryRun({
+      envelope: tampered.envelope,
+      scenario: tampered.scenario,
+      verification: tampered.verification!,
+      halo2Bytecode,
+      halo2GasBudget: (EZKL_COST * 11n) / 10n,
+    });
+    const { verifyInference, proofVerifier } = verifyCalls(run);
+    expect(verifyInference).toMatchObject({
+      kind: "revert",
+      data: toFunctionSelector("InvalidProof()"),
+    });
+    expect(proofVerifier.kind === "success" && proofVerifier.returns).toEqual({
+      valid: "false",
+    });
+    expect(allMatch(run)).toBe(true);
+  });
+
+  it("a valid proof passes with a budget only 10% over the cost", async () => {
+    const run = await dryRun({
+      envelope: valid.envelope,
+      scenario: valid.scenario,
+      verification: { proofValid: true, vkMatches: true },
+      halo2Bytecode,
+      halo2GasBudget: (EZKL_COST * 11n) / 10n,
+    });
+    expect(allMatch(run)).toBe(true);
   });
 });

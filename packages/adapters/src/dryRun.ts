@@ -75,7 +75,18 @@ export type DryRunInput = {
   verification: ProofVerification;
   /** Creation bytecode of EZKL's Halo2 verifier for this proof's key. */
   halo2Bytecode: Hex;
+  /** Gas the ERC-7992 verifier gives one Halo2 check (default HALO2_GAS_BUDGET). */
+  halo2GasBudget?: bigint;
 };
+
+/**
+ * Default gas budget for one Halo2 check in the ERC-7992 reference verifier:
+ * about 5x the example verifier's cost (572,515), so any EZKL verifier small
+ * enough to deploy fits. A real deployment sets it from its own verifier's
+ * measured cost, at least 10% over. Below the cost, a valid proof's check
+ * cannot finish and verifyInference reverts with VerificationIncomplete().
+ */
+export const HALO2_GAS_BUDGET = 3_000_000n;
 
 const GAS_LIMIT = 30_000_000n;
 // Fixed, recognisable actors and helper contracts (not in the Scenario).
@@ -294,6 +305,7 @@ async function build7992(world: World, input: DryRunInput, register: boolean) {
     registry,
     key,
     halo2,
+    input.halo2GasBudget ?? HALO2_GAS_BUDGET,
   ]);
   if (register) {
     const { modelHash, circuitHash, vkHash, proofSystemId, uri } =
