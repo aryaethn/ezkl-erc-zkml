@@ -102,6 +102,7 @@ Report which choices you used: a vector pack records them, and two implementatio
 
 ## Limits
 
+- EZKL proofs here use BN254, which the Ethereum Foundation advises treating as insecure (December 2026); EZKL has deprecated its public version. Tell the user this before they rely on any result.
 - The specs are drafts. Each adapter follows a pinned revision (`specs/`, and the Specs screen of the web app).
 - `check` reuses each case's recorded verification result; it does not re-run EZKL.
 - Test SRS files (like the bundled example's) are insecure: never use them for real proofs.

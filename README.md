@@ -70,6 +70,8 @@ Every push to `main` runs these checks in GitHub Actions and deploys the site wh
 
 ## Status
 
+**BN254 warning (December 2026).** The Ethereum Foundation [advises](https://blog.ethereum.org/2026/12/06/bn254-security-warning) treating the BN254 curve as insecure, even against classical attackers, and EZKL has [deprecated](https://github.com/zkonduit/ezkl#readme) its public version. The kit's EZKL proofs and verifiers use BN254. Use the kit to study how a proof maps to the four standards, not as evidence that a proof is secure.
+
 All four standards are drafts, so the mappings are proposals to confirm with their authors, not settled facts. Each one cites the spec text it comes from.
 
 ## License

@@ -1,6 +1,7 @@
 import { HeadContent, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { WorkbenchProvider } from "../features/workbench/WorkbenchProvider";
+import { SecurityNotice } from "./SecurityNotice";
 import { TopBar } from "./TopBar";
 import { useFocusHeadingOnNavigate } from "./useFocusHeadingOnNavigate";
 
@@ -14,6 +15,7 @@ export function RootLayout() {
       <HeadContent />
       <div className="flex min-h-dvh flex-col">
         <TopBar />
+        <SecurityNotice />
         <main className="flex-1 p-4">
           {/* The matched child route's component renders here. */}
           {/* Above the routes, so its state outlives screen changes (K3). */}
